@@ -1,0 +1,75 @@
+import {languages,levels,fieldsFor,exams,kinds} from './core.js';
+import {modes,ranges,profiles} from './analyze.js';
+import {esc,options,choices,check,input} from './view.js';
+
+export function showSettings(a){
+    const {$,cfg,show,guard,persist,status}=a;
+    const ps=profiles(a.context());
+    const draft=structuredClone(cfg.langs);
+    let current='en';
+    show(`<h2>사용 설정</h2>
+        ${check('enabled','채팅에서 선택한 글에 갈피 버튼 표시',cfg.enabled)}
+        <label>기본 연결 프로필<select id="profile"><option value="">현재 선택된 프로필</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),cfg.profile)}</select></label>
+        <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
+        <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
+        <label>추가 추천 개수 · 0은 제한 없음<input type="number" min="0" step="1" id="limit" value="${esc(cfg.limit)}"></label>
+        <details open><summary>언어별 분석 설정</summary>
+        <div class="two"><label>언어<select id="lang">${options(languages,'en')}</select></label><label>내 어휘력<select id="level"></select></label></div>
+        <p class="hint">직접 고른 표현은 항상 포함해요. 그 외에는 내 수준보다 어려운 표현을 추천해요.</p>
+        <div id="fields"></div></details>
+        <details id="studyOpts"><summary>복습 설정</summary>
+        ${check('study','자체 복습 사용',cfg.study)}
+        ${check('auto','표현 저장 시 복습 카드 자동 생성',cfg.auto)}
+        <div class="tagrow">${Object.entries(kinds).map(([k,v])=>check('card'+k,v,cfg.types.includes(k))).join('')}</div>
+        ${check('typing','답 직접 입력란 표시',cfg.typing)}
+        <p class="hint">기존 카드는 유지돼요. 직접 입력한 답은 원문과 비교해 스스로 평가하세요.</p></details>
+        <div class="actions sticky"><button class="primary" id="apply">설정 저장</button></div>`,'settings');
+    function limitRange(){
+        const min=Math.max(0,+$('#mode').value-1);
+        for(const item of $('#range').options)item.disabled=+item.value<min;
+        if(+$('#range').value<min)$('#range').value=min;
+    }
+    $('#mode').onchange=limitRange;
+    limitRange();
+    function render(){
+        const l=draft[current];
+        $('#level').innerHTML='<option value="">미설정</option>'+choices(['입문',...levels[current]],l.level);
+        $('#fields').innerHTML=`<p class="hint">표제어, 원문 표현, 품사, 기본 뜻, 원문은 항상 저장해요.</p>
+          <div class="prefrow"><b>선택 항목</b><b>분석</b><b>저장</b></div>
+          ${Object.entries(fieldsFor(current)).map(([k,label])=>`<div class="prefrow"><span>${label}</span>
+          <input aria-label="${label} 분석" type="checkbox" id="ask-${k}" ${l.analyze.includes(k)?'checked':''}>
+          <input aria-label="${label} 저장" type="checkbox" id="save-${k}" ${l.save.includes(k)?'checked':''}></div>`).join('')}
+          <div id="exams"><div class="tagrow">${exams[current].map((name,i)=>check('exam'+i,name,l.exams.includes(name))).join('')}</div>
+          <p class="hint">AI가 시험 관련성을 추정해요. 실제 출제 빈도와 다를 수 있어요.</p></div>
+          ${input('instructions','추가 분석 지시 · 한국어 설명 고정',l.prompt,true)}`;
+        for(const k of Object.keys(fieldsFor(current))){
+            const ask=$('#ask-'+k),save=$('#save-'+k);
+            ask.onchange=()=>{
+                save.disabled=!ask.checked;
+                if(!ask.checked)save.checked=false;
+                if(k==='exam')$('#exams').hidden=!ask.checked;
+            };
+            ask.onchange();
+        }
+    }
+    function read(){
+        const keys=Object.keys(fieldsFor(current));
+        draft[current]={level:$('#level').value,analyze:keys.filter(k=>$('#ask-'+k).checked),save:keys.filter(k=>$('#save-'+k).checked),
+            exams:exams[current].filter((_,i)=>$('#exam'+i).checked),prompt:$('#instructions').value.trim().slice(0,3000)};
+    }
+    $('#lang').onchange=()=>{read();current=$('#lang').value;render();};
+    render();
+    $('#apply').onclick=guard(async()=>{
+        read();
+        const types=Object.keys(kinds).filter(k=>$('#card'+k).checked);
+        const limit=Number($('#limit').value);
+        if(!$('#limit').value||!Number.isSafeInteger(limit)||limit<0)throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
+        if($('#auto').checked&&$('#study').checked&&!types.length)throw Error('자동 생성할 카드 유형을 하나 이상 고르세요.');
+        Object.assign(cfg,{langs:draft,limit,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types});
+        for(const id of ['enabled','study','auto','typing'])cfg[id]=$('#'+id).checked;
+        persist();
+        if(a.selection)a.lookup();
+        else await a.library();
+        status('설정을 저장했어요.');
+    },true);
+}

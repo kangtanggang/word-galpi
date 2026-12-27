@@ -1,0 +1,42 @@
+# 갈피 2.0 개발 메모
+
+## 모듈과 확장 지점
+
+| 파일 | 책임 |
+|---|---|
+| index.js, selection.js | 실행 버튼, 토글, 선택 이벤트의 수명과 현재 메시지 범위 추출 |
+| app.js, view.js, theme.js | Shadow DOM 안에서 확인창, 결과 목록, 공통 UI와 모눈 디자인 구성 |
+| analyze.js | 언어 감지와 프로필 선택, 한 번의 모델 호출, JSON과 실제 원문 대조 |
+| core.js | 언어별 필드, 카드와 의미 데이터, 기본값, 복습 계산, 1.x 변환과 검증 |
+| store.js | 계정별 저장소, 묶음 단위 읽기와 쓰기, 버전 충돌 확인 |
+| library.js, edit.js | 목록, 필터, 검색, 태그와 일괄 편집, 단어와 의미 수정 |
+| settings.js | 언어별 분석 및 저장 정책, 복습·추천 설정 |
+| review.js | 복습 세션, 직접 입력과 자가 평가 |
+| transfer.js | JSON 백업 및 복원, Anki TSV 내보내기 |
+
+새 분석 필드는 core.js의 필드 정의와 analyze.js의 응답 규칙을 함께 변경합니다. 예문에만 귀속될 값은 examples, 의미별 정보는 senses, 공통 태그는 표제어에 둡니다. 변경 후 1.x·2.x 백업 호환과 선택 저장 동작을 검사합니다. 추후 음성 파일은 예문 ID를 통해 별도 저장소와 연결할 수 있습니다.
+
+## 저장 시 동작
+
+`extensionSettings.galpi2`에는 환경설정과 사용자 태그 표시 설정만 저장합니다. 실리태번 사용자 파일에 갈피 전용 색인과 데이터 묶음을 저장합니다. 데이터 파일은 JSON 또는 gzip 압축 JSON이며 업로드 요청 시 Base64를 사용합니다. 암호화 기능은 제공하지 않습니다.
+
+색인의 페이지별 키 배열은 언어와 정규화한 표제어를 묶어 중복을 확인합니다. 표제어, 뜻, 예문마다 독립적인 ID가 있습니다. 정방향과 역방향은 의미, 빈칸은 예문을 참조합니다. 저장 시 변경 묶음을 새 파일로 쓰고 색인 교체를 확인한 뒤 이전 묶음만 정리합니다. 기존 데이터와 관계없는 파일은 정리 대상이 아닙니다.
+
+파일 API는 여러 요청을 하나의 트랜잭션으로 묶지 않습니다. 쓰기 전후 버전 확인은 충돌 가능성을 줄이지만 동시 저장을 완전히 차단하지 못합니다. 중단된 업로드나 정리 실패로 참조되지 않는 묶음이 남을 수 있습니다. 전체 백업을 유지하세요.
+
+복습 평가를 기록할 때도 해당 묶음과 색인을 갱신합니다. 매우 큰 단어장이나 느린 네트워크에서는 전체 목록 열기와 평가 저장이 느려질 수 있습니다. 테스트용 어댑터는 read, write, retire 세 함수를 구현하며 교체할 수 있습니다.
+
+## 검증
+
+작업 폴더의 galpi-dev 디렉터리에 체험판 생성기와 테스트가 있습니다. 설치 ZIP에는 테스트 도구와 체험판을 넣지 않습니다.
+
+- `node galpi-dev/build.mjs`는 동일한 UI 모듈을 오프라인 HTML로 묶습니다.
+- `node --test galpi-dev/core.test.mjs`는 언어 감지, 요청 필드와 응답 범위, 기존 의미 보호, 복습 일정, 백업, 서버 오류와 충돌, 5,000개 데이터 묶음의 부분 조회 및 변경을 확인합니다.
+- `node galpi-dev/check.cjs`는 Playwright와 Edge를 사용합니다. PC와 모바일 화면, 세 언어 예시, 중복 처리, 태그, 복습, JSON과 Anki 내보내기, 실제 모듈을 불러온 모의 SillyTavern의 연결 프로필과 사용자 파일 요청을 검사합니다. 테스트에 실사용자 데이터나 실제 모델은 사용하지 않습니다.
+
+## 연동 자료
+
+- [SillyTavern UI 확장과 Files API](https://docs.sillytavern.app/for-contributors/writing-extensions/#files)
+- [연결 관리자 요청 서비스](https://github.com/SillyTavern/SillyTavern/blob/release/public/scripts/extensions/shared.js)
+- [사용자 파일 저장 API](https://github.com/SillyTavern/SillyTavern/blob/release/src/endpoints/files.js)
+- [Anki 텍스트 파일 형식](https://docs.ankiweb.net/manual/importing/text-files)

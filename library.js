@@ -1,0 +1,148 @@
+import {key,languages,unique,tagsOf,allCards} from './core.js';
+import {esc,options,check,tags} from './view.js';
+import {bulk,manage,editWord} from './edit.js';
+
+const pageSize=30;
+function searchable(w){
+    const parts=[w.term,...tagsOf(w)];
+    for(const s of w.senses){
+        parts.push(s.pos,s.meaning,s.reading);
+        for(const ex of s.examples)parts.push(ex.source,ex.form,ex.sentence,ex.translation);
+    }
+    return key(parts.join(' '));
+}
+export async function showLibrary(a) {
+    const {db,cfg,$,all,show,status,guard}=a;
+    status('단어장을 불러오고 있어요…');
+    const map=await db.load();
+    if(!a.dialog.open)return;
+    const words=[...map.values()].sort((a,b)=>b.added-a.added);
+    const state=a.filter??={lang:'',filter:'',query:'',tags:new Set(),page:0};
+    const custom=cfg.custom||[];
+    const counts=new Map();
+    for(const w of words)for(const tag of tagsOf(w))counts.set(tag,(counts.get(tag)||0)+1);
+    const names=unique([...custom.filter(t=>t.pin).map(t=>t.name),...counts.keys(),...custom.map(t=>t.name)]);
+    for(const t of state.tags)if(!names.includes(t))state.tags.delete(t);
+    if(!cfg.study&&['new','due'].includes(state.filter))state.filter='';
+    const old=a.context().extensionSettings.galpiNotebook?.cards?.length;
+    show(`<div class="bar"><h2>내 단어장 <small>${words.length}</small></h2>
+        <div class="row"><button class="plain" id="manual">＋ 직접 추가</button><button id="files" class="plain">파일</button></div></div>
+        ${old?`<button class="wide" id="migrate">이전 버전 카드 ${old}개 가져오기</button>`:''}
+        <input id="search" type="search" placeholder="표현, 뜻, 예문, 화자 검색" aria-label="검색" value="${esc(state.query)}">
+        <div class="two"><select id="language" aria-label="언어">${options({'':'모든 언어',...languages},state.lang)}</select>
+        <select id="filter" aria-label="보기">${options({'':'최근 저장순',stars:'즐겨찾기',...(cfg.study?{due:'오늘 복습',new:'새 카드'}:{}),az:'가나다 · ABC'},state.filter)}</select></div>
+        <div class="bar"><button class="plain" id="filters">태그 필터</button><button class="plain" id="manage">태그 관리</button><button class="plain" id="clear">필터 초기화</button></div>
+        <div id="filtersPanel" hidden><p class="hint">모든 선택 태그를 포함한 표현만 표시해요. 난이도와 시험 관련성은 AI 추정이에요.</p><div id="taglist" class="tagrow"></div></div>
+        <div class="bar"><small id="matches"></small><button id="multi" class="plain">선택</button></div>
+        <div class="list"></div>
+        <div class="bar" id="pages"><button class="plain" id="prev">〈 이전</button><small id="page"></small><button class="plain" id="next">다음 〉</button></div>
+        <div id="bulk" hidden><div class="bar"><button id="pickAll" class="plain">검색 결과 전체 선택</button><small id="selected"></small></div>
+            <div class="tagrow"><button id="bulkTags">태그 편집</button><button id="star">즐겨찾기</button>
+            ${cfg.study?'<button id="cards">카드 관리</button>':''}<button id="del" class="danger">삭제</button></div></div>
+        <div class="actions">${cfg.study?'<button id="review" class="primary">복습</button>':''}<button id="export">내보내기</button></div>`,'library');
+    const picked=new Set(),cache=new Map();
+    let matches=[],multi=false,timer;
+    const selection=()=>{
+        if(timer){clearTimeout(timer);timer=0;render();}
+        return picked.size?words.filter(w=>picked.has(w.id)):matches;
+    };
+    function count(){
+        $('#selected').textContent=picked.size+'개 선택';
+        $('#pickAll').textContent=matches.length&&matches.every(w=>picked.has(w.id))?'선택 해제':'검색 결과 전체 선택';
+        if(cfg.study)$('#review').textContent='복습 · '+(picked.size||matches.length)+'개';
+    }
+    function render(reset=true){
+        if(reset)state.page=0;
+        const query=key(state.query);
+        matches=words.filter(w=>{
+            if(state.lang&&w.lang!==state.lang)return false;
+            if(state.filter==='stars'&&!w.star)return false;
+            if(state.filter==='due'&&!allCards(w).some(c=>c.due<=Date.now()))return false;
+            if(state.filter==='new'&&!allCards(w).some(c=>!c.due))return false;
+            if(state.tags.size&&![...state.tags].every(t=>tagsOf(w).includes(t)))return false;
+            if(!query)return true;
+            if(!cache.has(w.id))cache.set(w.id,searchable(w));
+            return cache.get(w.id).includes(query);
+        });
+        if(state.filter==='az')matches.sort((a,b)=>a.term.localeCompare(b.term));
+        const pages=Math.ceil(matches.length/pageSize);
+        state.page=Math.max(0,Math.min(state.page,pages-1));
+        const rows=matches.slice(state.page*pageSize,(state.page+1)*pageSize);
+        $('#matches').textContent=matches.length+'개 표현';
+        $('#pages').hidden=pages<=1;
+        $('#page').textContent=(state.page+1)+' / '+pages;
+        $('#prev').disabled=!state.page;
+        $('#next').disabled=state.page>=pages-1;
+        $('#filters').textContent=state.tags.size?'태그 · '+[...state.tags].join(', '):'태그 필터';
+        $('#bulk').hidden=!multi;
+        $('#multi').textContent=multi?'완료':'선택';
+        $('.list').innerHTML=rows.map((w,i)=>`<div class="wordrow">${multi?check('select'+i,'',picked.has(w.id),'aria-label="선택"'):''}
+           <button class="item"><span class="bar"><b class="term">${w.star?'★ ':''}${esc(w.term)}</b><small>${languages[w.lang]}</small></span>
+           <span>${esc(w.senses.map(s=>s.meaning).join(' · '))}</span><span>${tags(tagsOf(w).slice(0,6))}</span></button></div>`).join('')||
+           `<p class="box">${words.length?'조건에 맞는 표현이 없어요.':'채팅 원문을 선택하고 책 버튼을 눌러 첫 표현을 저장하세요.'}</p>`;
+        $('.list').scrollTop=0;
+        all('.item').forEach((button,i)=>{
+            const w=rows[i];
+            if(multi)$('#select'+i).onchange=e=>{if(e.target.checked)picked.add(w.id);else picked.delete(w.id);count();};
+            button.onclick=()=>multi?$('#select'+i).click():editWord(a,w);
+        });
+        count();
+    }
+    function taglist(){
+        $('#taglist').innerHTML=names.map(t=>{
+            const info=custom.find(o=>o.name===t);
+            const color=/^#[\da-f]{6}$/i.test(info?.color)?'border-left:4px solid '+info.color:'';
+            return `<button class="tag ${state.tags.has(t)?'picked':''}" style="${color}">${info?.pin?'★ ':''}${esc(t)} · ${counts.get(t)||0}</button>`;
+        }).join('')||'<small>저장된 태그가 없어요.</small>';
+        all('#taglist button').forEach((btn,i)=>btn.onclick=()=>{
+            if(!state.tags.delete(names[i]))state.tags.add(names[i]);
+            taglist();render();
+        });
+    }
+    $('#filters').onclick=()=>{$('#filtersPanel').hidden=!$('#filtersPanel').hidden;taglist();};
+    $('#clear').onclick=guard(async()=>{a.filter=null;await a.library();});
+    $('#prev').onclick=()=>{state.page--;render(false);};
+    $('#next').onclick=()=>{state.page++;render(false);};
+    $('#multi').onclick=()=>{multi=!multi;picked.clear();render(false);};
+    $('#pickAll').onclick=()=>{
+        const yes=!matches.every(w=>picked.has(w.id));
+        for(const w of matches)if(yes)picked.add(w.id);else picked.delete(w.id);
+        render(false);
+    };
+    const search=$('#search');
+    search.oninput=()=>{
+        state.query=search.value;clearTimeout(timer);
+        timer=setTimeout(()=>{timer=0;if(search.isConnected)render();},130);
+    };
+    $('#language').onchange=e=>{state.lang=e.target.value;render();};
+    $('#filter').onchange=e=>{state.filter=e.target.value;render();};
+    $('#manual').onclick=()=>editWord(a,null);
+    $('#manage').onclick=()=>manage(a,words,names);
+    for(const id of ['files','export','migrate']){
+        if($('#'+id))$('#'+id).onclick=guard(async()=>{
+            const mod=await import('./transfer.js');
+            if(a.dialog.open)mod.transfer(a,id==='export'?selection():words,words);
+        });
+    }
+    if(cfg.study)$('#review').onclick=guard(async()=>{
+        const mod=await import('./review.js');
+        if(a.dialog.open)mod.startStudy(a,selection());
+    });
+    for(const id of ['bulkTags','star','cards','del']){
+        if(!$('#'+id))continue;
+        $('#'+id).onclick=guard(async()=>{
+            if(!picked.size)throw Error('편집할 표현을 선택하세요.');
+            const chosen=selection();
+            if(id==='bulkTags'||id==='cards')return bulk(a,chosen,names,id==='cards');
+            if(id==='del'){
+                if(!confirm('선택한 표현 '+chosen.length+'개와 연결된 복습 카드를 삭제할까요?'))return;
+                await db.commit([],chosen.map(w=>w.id));
+            }else{
+                const star=!chosen.every(w=>w.star);
+                await db.commit(chosen.map(w=>({...w,star})));
+            }
+            await a.library();
+        },true);
+    }
+    render(false);
+}

@@ -1,0 +1,37 @@
+import {languages,fieldsFor,detailKeys} from './core.js';
+export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+export const options=(obj,current)=>Object.entries(obj).map(([id,name])=>`<option value="${esc(id)}" ${String(current)===id?'selected':''}>${esc(name)}</option>`).join('');
+export const choices=(items,current)=>options(Object.fromEntries(items.map(x=>[x,x])),current);
+export const check=(id,title,on=false,attrs='')=>`<label class="row check"><input type="checkbox" id="${id}" ${on?'checked':''} ${attrs}>${esc(title)}</label>`;
+export const input=(id,label,value='',area=false)=>`<label>${esc(label)}${area?`<textarea rows="2" id="${id}">${esc(value)}</textarea>`:`<input id="${id}" value="${esc(value)}">`}</label>`;
+export const tags=items=>items.map(t=>`<span class="tag">${esc(t)}</span>`).join('');
+export function marked(sentence,form){
+    let out='',pos=0;
+    for(const part of form.split(/\s*(?:…|\.{3})\s*/u).filter(Boolean)){
+        const i=sentence.toLowerCase().indexOf(part.toLowerCase(),pos);
+        if(i<0)return esc(sentence);
+        out+=esc(sentence.slice(pos,i))+'<mark>'+esc(sentence.slice(i,i+part.length))+'</mark>';
+        pos=i+part.length;
+    }
+    return out+esc(sentence.slice(pos));
+}
+export function extras(lang,data){
+    return detailKeys(lang).filter(id=>data[id]).map(id=>`<div class="fact"><b>${fieldsFor(lang)[id]}</b>${esc(data[id])}</div>`).join('');
+}
+export function exampleHTML(ex){
+    return `<div class="excerpt"><div class="example">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
+}
+export function tagPicker(a,selected=new Set()){
+    const area=a.$('#userTags');
+    if(!area)return;
+    function render(){
+        const names=[...new Set([...(a.cfg.custom||[]).map(t=>t.name),...selected])];
+        area.innerHTML=names.map((name,i)=>`<button type="button" class="tag ${selected.has(name)?'picked':''}" aria-pressed="${selected.has(name)}" data-pick="${i}">${esc(name)}</button>`).join('');
+        area.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
+            if(!selected.delete(names[i]))selected.add(names[i]);
+            render();
+        });
+    }
+    render();
+    return selected;
+}

@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prefs,appendRow,wordKey,makeWord,addCards,blank,grade,legacy,validateWord} from '../core.js';
+import {notebook} from '../store.js';
+import {parseResults,buildPrompt,detect} from '../analyze.js';
+import {restore,tsv} from '../transfer.js';
+const row={lang:'en',source:'Kim',term:'give up',form:'gave up',pos:'구동사',meaning:'포기하다',level:'A2',exam:['TOEIC','다른 시험'],sentence:'I gave up today.',translation:'오늘 포기했다.',nuance:'그만두다',synonyms:'quit'};
+const req={lang:'en',focus:'up',profile:'demo',context:row.sentence,scope:row.sentence,mode:1,limit:2,source:'Kim'};
+function word(i=0){
+    const w=makeWord({...row,term:'word '+i});
+    appendRow(w,row,'new',prefs(),['translation','nuance']);
+    return w;
+}
+function mock(){
+    const data=new Map(),writes=[],reads=[];
+    return {read:async name=>{reads.push(name);return structuredClone(data.get(name)??null);},
+        write:async (name,v)=>{data.set(name,structuredClone(v));writes.push(name);},retire:async name=>data.delete(name),data,writes,reads};
+}
+test('language detection',()=>{
+    assert.equal(detect('今日はいい天気'),'ja');assert.equal(detect('天氣很好'),'zh');assert.equal(detect('go home'),'en');
+});
+test('only enabled fields, main expression ignores level, exams from selected set only',()=>{
+    const opts=prefs().langs.en;
+    opts.analyze.push('exam');opts.level='B1';
+    const items=[row,{...row,term:'today',form:'today',level:'A1'}];
+    const r=parseResults(JSON.stringify({items}),req,opts);
+    assert.equal(r.length,1);assert.deepEqual(r[0].exam,['TOEIC']);assert.ok(!r[0].synonyms);
+    assert.equal(r[0].term,'give up');
+    assert.ok(!JSON.stringify(buildPrompt(req,opts)).includes('synonyms'));
+    assert.throws(()=>parseResults('{"items":[]}',req,opts));
+    assert.throws(()=>parseResults('bad',req,opts));
+    assert.throws(()=>parseResults(JSON.stringify({items:[{...row,sentence:'I gave up never.'}]}),req,opts));
+});
+test('new meanings are explicit and examples are deduplicated',()=>{
+    const w=word();const existing=w.senses[0];
+    appendRow(w,{...row,meaning:'그만두다'},existing.id,prefs(),[]);
+    assert.equal(w.senses.length,1);assert.equal(w.senses[0].examples.length,1);assert.equal(w.senses[0].meaning,'포기하다');
+    appendRow(w,{...row,meaning:'그만두다'},'new',prefs(),[]);
+    assert.equal(w.senses.length,2);assert.ok(!w.senses[1].nuance);
+});
+test('independent cards and noncontiguous blanks',()=>{
+    const w=word(),s=w.senses[0];
+    assert.equal(addCards(s,['front','back','gap']),2);
+    assert.equal(addCards(s,['front','back','gap']),0);
+    assert.equal(blank({sentence:'I took her for granted.',form:'took…for granted'}),'I _____ her _____.');
+    assert.equal(grade(s.cards[0],0,0).due,600000);
+    assert.equal(grade(s.cards[0],2,0).due,86400000);
+    assert.equal(s.cards[1].due,0);
+});
+test('backup compatibility, TSV and duplicate import',()=>{
+    const w=word(),data={format:'galpi-v2',words:[w]};
+    assert.equal(restore(data,[w]).fresh.length,0);
+    assert.equal(restore({format:'galpi-v1',cards:[row]},[]).fresh.length,1);
+    assert.match(tsv([w]),/#tags column:10/);
+    assert.match(tsv([w],['Word','Meaning'],true),/word 0\t포기하다/);
+    assert.throws(()=>validateWord({id:'hi'}));
+});
+test('stale writes and failed upload do not update the live directory',async()=>{
+    const io=mock(),db=notebook(io);
+    const w=word();await db.commit([w]);
+    const stale=notebook(io);await stale.load();
+    await db.commit([{...w,star:true}]);
+    await assert.rejects(()=>stale.commit([w]),/다른 창/);
+    const broken=notebook({...io,write:async()=>{throw Error('disk full');}});
+    await assert.rejects(()=>broken.commit([w]),/disk full/);
+    const fresh=await notebook(io).load();assert.equal(fresh.get(wordKey(w)).star,true);
+});
+test('5000 words: paged load, partial lookup and update',async()=>{
+    const io=mock(),db=notebook(io);
+    const words=Array.from({length:5000},(_,i)=>word(i));
+    assert.equal(io.reads.length,0);await db.commit(words);
+    io.reads.length=0;io.writes.length=0;
+    const partial=notebook(io);
+    const data=await partial.load([wordKey(words[50])]);
+    assert.equal(io.reads.length,2);assert.equal(data.size,128);
+    await partial.commit([{...words[50],star:true}]);assert.equal(io.writes.length,2);
+    const all=await notebook(io).load();assert.equal(all.size,5000);
+    console.log('5000 records, lookup 1 directory + 1 page, changed 1 page + directory');
+});

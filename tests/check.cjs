@@ -1,0 +1,164 @@
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const pathUtil=require('node:path');
+const root=pathUtil.resolve(__dirname,'..');
+const out=pathUtil.join(root,'dist','screenshots');
+fs.mkdirSync(out,{recursive:true});
+(async()=>{
+const browser=await chromium.launch({channel:process.env.GALPI_BROWSER || (process.platform==='win32'?'msedge':undefined),headless:true});
+try{
+ for(const mobile of [false,true]){
+    const page=await browser.newPage({viewport:mobile?{width:375,height:790}:{width:1100,height:930},isMobile:mobile,hasTouch:mobile});
+    const errors=[];
+    page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack)});
+    page.setDefaultTimeout(4000);
+    const loc=s=>page.locator(s);
+    const click=s=>loc(s).click();
+    const shot=name=>page.screenshot({path:pathUtil.join(out,(mobile?'m-':'d-')+name+'.png')});
+    await page.goto(pathToFileURL(pathUtil.join(root,'dist','Galpi-Demo.html')).href);
+    await shot('reader');
+    if(mobile)await click('#preview');else {await loc('em').first().dblclick();await click('.chip');}
+    await loc('#mode').selectOption('2');
+    assert.equal(await loc('#range').inputValue(),'1');
+    await shot('check');
+    await click('#analyze');
+    await loc('#save').waitFor();
+    assert.equal(await loc('.result').count(),2);
+    await shot('result');
+    await click('#selectAll');
+    await loc('#tags').fill('모음, 연습');
+    await click('#save');await click('#read');await page.reload();
+    await click('#preview');await click('#analyze');
+    await loc('#dest0').selectOption({index:1});
+    await click('#save');await click('#savedList');
+    assert.equal(await loc('.item').count(),2);
+    await click('#multi');await click('#pickAll');await click('#bulkTags');
+    await loc('#newTag').fill('시험');await click('#apply');
+    await click('#multi');await click('#pickAll');await click('#cards');
+    await click('#t1');await click('#t2');await click('#apply');
+    await click('#review');await click('#typeAnswer');await click('#start');
+    for(let i=0;i<6;i++){
+       await click('#reveal');
+       if(i===2)await shot('review');
+       await click('#grade2');
+    }
+    await click('#done');await shot('list');
+    await click('#export');
+    const dl=page.waitForEvent('download');await click('#backup');
+    const backup=await (await dl).path();
+    const data=JSON.parse(fs.readFileSync(backup,'utf8'));
+    assert.equal(data.words.length,2);
+    assert.ok(data.words.every(w=>w.tags.includes('시험')&&w.senses[0].cards.every(c=>c.due>0)&&w.senses[0].examples.length===1));
+    const tsv=page.waitForEvent('download');await click('#anki');
+    assert.match(fs.readFileSync(await (await tsv).path(),'utf8'),/linger/);
+    await click('#library');await loc('.item').first().click();
+    page.once('dialog',d=>d.accept());await click('#remove');
+    await click('#files');
+    page.once('dialog',d=>d.accept());await loc('#file').setInputFiles(backup);
+    await loc('.item').nth(1).waitFor();
+    await click('#settings');await loc('#lang').selectOption('ja');
+    await loc('#level').selectOption('N4');await click('#apply');await click('#close');
+    for(const [i,lang] of [[1,'ja'],[2,'zh']]){
+        await loc('nav button').nth(i).click();await click('#preview');
+        assert.equal(await loc('#lang').inputValue(),lang);
+        await click('#analyze');await click('#save');await click('#read');
+    }
+    await click('.galpi-open');assert.equal(await loc('.item').count(),4);
+    assert.ok(await loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await shot('languages');
+    await click('#manual');await loc('#term').fill('run');await loc('#meaning0').fill('달리다');
+    await click('#save');await loc('.item').nth(4).waitFor();
+    assert.deepEqual(errors,[]);console.log(mobile?'mobile passed':'desktop passed');await page.close();
+ }
+ const page=await browser.newPage({viewport:{width:390,height:800},colorScheme:'dark'});
+ page.setDefaultTimeout(4000);
+ const errors=[];
+ page.on('pageerror',e=>{console.log(e.stack);errors.push(e.message)});
+ const manifest=require('../manifest.json'), prefix='/scripts/extensions/third-party/Galpi/';
+ const files=new Map(),assets=[],traffic=[];
+ let interrupt=true;
+ await page.route('**/*',route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(path.startsWith(prefix)&&fs.readdirSync(root).includes(path.slice(prefix.length))){
+        assets.push(path.slice(prefix.length));
+        return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(pathUtil.join(root,path.slice(prefix.length)))});
+    }
+    if(path.startsWith('/user/files/')){
+        traffic.push(path);
+        if(interrupt){interrupt=false;return route.fulfill({status:503});}
+        return files.has(path)?route.fulfill({body:files.get(path)}):route.fulfill({status:404});
+    }
+    if(path.startsWith('/api/files/')){
+        traffic.push(path);
+        const payload=req.postDataJSON();
+        if(path.endsWith('upload')){
+            const file='/user/files/'+payload.name;
+            files.set(file,Buffer.from(payload.data,'base64'));
+            return route.fulfill({json:{path:file}});
+        }
+        if(path.endsWith('verify'))return route.fulfill({json:{[payload.urls[0]]:files.has(payload.urls[0])}});
+        if(path.endsWith('delete')){files.delete(payload.path);return route.fulfill({status:200});}
+    }
+    if(path!=='/')return route.abort();
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><div id="extensionsMenu"></div>
+    <div id="extensions_settings2"></div><div id="chat"><div class="mes" mesid="0"><div class="mes_text"><p>Keep this private.</p><p>Stay here. <em>Give</em> up now.</p></div></div></div>
+    <script>
+    window.requests=[];
+    window.ctx={chat:[{name:'Test'}],extensionSettings:{connectionManager:{selectedProfile:'chat',profiles:[{id:'chat',name:'Chat'},{id:'lang',name:'Language'}]}},saveSettingsDebounced(){window.saved=true},getRequestHeaders(){return {'Content-Type':'application/json'}},
+    ConnectionManagerRequestService:{sendRequest:async (id,messages)=>{window.requests.push({id,messages});return {content:window.requests.length===1?'invalid':JSON.stringify({items:[{primary:true,term:'give up',form:'Give up',pos:'구동사',meaning:'포기하다',sentence:'Give up now.',nuance:'오래'.repeat(900)}]})}}}};
+    window.SillyTavern={getContext:()=>window.ctx};
+    </script><script type="module" src="${prefix+manifest.js}"></script>`});
+ });
+ await page.goto('https://galpi.test/');
+ const click=s=>page.locator(s).click();
+ assert.equal(assets.length,2);
+ await page.locator('em').dblclick();
+ await click('.chip');await page.locator('#range').selectOption('0');
+ await page.locator('#mode').selectOption('1');
+ assert.equal(await page.locator('#range').inputValue(),'0');
+ await page.locator('#mode').selectOption('2');
+ assert.equal(await page.locator('#range').inputValue(),'1');
+ await page.locator('#mode').selectOption('0');
+ await page.locator('#range').selectOption('0');
+ await page.locator('#profile').selectOption('lang');
+ assert.equal(await page.evaluate(()=>requests.length),0);assert.equal(traffic.length,0);
+ await click('#analyze');await page.locator('.status.error').waitFor();
+ await click('#analyze');await click('#retryFile');await page.locator('#save').waitFor();
+ const reqs=await page.evaluate(()=>requests);
+ assert.equal(reqs.length,2);assert.equal(reqs[1].id,'lang');
+ assert.doesNotMatch(JSON.stringify(reqs),/private|Stay here/);
+ await click('#save');await click('#read');
+ assert.equal(files.size,2);
+ assert.equal([...files.values()].filter(x=>x[0]===31).length,1);
+ assert.ok(!assets.includes('review.js'));
+ await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('.item').waitFor();
+ assert.match(await page.locator('.item').innerText(),/give up/);
+ await click('#files');
+ const large=Array.from({length:5000},(_,i)=>({term:'test'+i,meaning:'단어 '+i,sentence:'A test'+i,source:'샘플',translation:'예문',form:'명사'}));
+ page.setDefaultTimeout(30000);
+ page.once('dialog',d=>d.accept());
+ const before=Date.now();
+ await page.locator('#file').setInputFiles({name:'mock.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'galpi-v1',cards:large}))});
+ await page.locator('#matches').getByText('5001개 표현').waitFor();
+ assert.equal(await page.locator('.item').count(),30);
+ await page.locator('#search').fill('test4999');await page.locator('#matches').getByText('1개 표현',{exact:true}).waitFor();
+ console.log('5000 legacy import, paged rendering and search passed',Date.now()-before,'ms, including mock network');
+ const start=traffic.length;
+ await click('#close');await page.locator('em').dblclick();await click('.chip');await click('#analyze');
+ // Reloading the mock page resets its deliberate first-request failure.
+ await page.locator('.status.error').waitFor();
+ await click('#analyze');
+ await page.locator('#dest0').waitFor();
+ assert.equal(traffic.length-start,2);
+ await click('#close');await click('#extensionsMenu .galpi-open');
+ await page.locator('#matches').getByText('5001개 표현').waitFor();
+ assert.equal(await page.locator('.item').count(),30);
+ await click('#settings');await click('#enabled');await click('#apply');await click('#close');
+ assert.equal(await page.evaluate(()=>ctx.extensionSettings.galpi2.enabled),false);
+ assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(ctx.extensionSettings)),/give up/);
+ assert.deepEqual(errors,[]);
+ console.log('Mock ST passed, initially two modules, no chat-time file requests, profile/error handling, gzip file roundtrip, lazy review passed');
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

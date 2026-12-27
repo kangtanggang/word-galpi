@@ -1,6 +1,7 @@
-import {languages,levels,fieldsFor,exams,kinds} from './core.js';
-import {modes,ranges,profiles} from './analyze.js';
-import {esc,options,choices,check,input} from './view.js';
+import { profiles } from './analysis/profiles.js';
+import { kinds } from './domain/cards.js';
+import { languages, exams, levels, fieldsFor, modes, ranges } from './domain/language.js';
+import { esc, options, choices, check, input } from './ui/view.js';
 
 export function showSettings(a){
     const {$,cfg,show,guard,persist,status}=a;
@@ -68,7 +69,7 @@ export function showSettings(a){
         Object.assign(cfg,{langs:draft,limit,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types});
         for(const id of ['enabled','study','auto','typing'])cfg[id]=$('#'+id).checked;
         persist();
-        if(a.selection)a.lookup();
+        if(a.selection)await a.lookup();
         else await a.library();
         status('설정을 저장했어요.');
     },true);

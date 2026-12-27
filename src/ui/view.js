@@ -1,4 +1,5 @@
-import {languages,fieldsFor,detailKeys} from './core.js';
+import { fieldsFor, detailKeys } from '../domain/language.js';
+
 export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export const options=(obj,current)=>Object.entries(obj).map(([id,name])=>`<option value="${esc(id)}" ${String(current)===id?'selected':''}>${esc(name)}</option>`).join('');
 export const choices=(items,current)=>options(Object.fromEntries(items.map(x=>[x,x])),current);

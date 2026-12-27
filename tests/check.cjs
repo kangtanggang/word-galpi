@@ -50,6 +50,7 @@ try{
     const backup=await (await dl).path();
     const data=JSON.parse(fs.readFileSync(backup,'utf8'));
     assert.equal(data.words.length,2);
+    for(const word of data.words)assert.ok(['모음','연습'].every(tag=>word.tags.includes(tag)));
     assert.ok(data.words.every(w=>w.tags.includes('시험')&&w.senses[0].cards.every(c=>c.due>0)&&w.senses[0].examples.length===1));
     const tsv=page.waitForEvent('download');await click('#anki');
     assert.match(fs.readFileSync(await (await tsv).path(),'utf8'),/linger/);
@@ -77,11 +78,13 @@ try{
  const errors=[];
  page.on('pageerror',e=>{console.log(e.stack);errors.push(e.message)});
  const manifest=require('../manifest.json'), prefix='/scripts/extensions/third-party/word-galpi/';
+ const {runtimeFiles}=await import('../tools/modules.mjs');
+ const allowed=new Set(runtimeFiles(manifest.js));
  const files=new Map(),assets=[],traffic=[];
  let interrupt=true;
  await page.route('**/*',route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
-    if(path.startsWith(prefix)&&fs.readdirSync(root).includes(path.slice(prefix.length))){
+    if(path.startsWith(prefix)&&allowed.has(path.slice(prefix.length))){
         assets.push(path.slice(prefix.length));
         return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(pathUtil.join(root,path.slice(prefix.length)))});
     }
@@ -113,7 +116,7 @@ try{
  });
  await page.goto('https://galpi.test/');
  const click=s=>page.locator(s).click();
- assert.equal(assets.length,2);
+ assert.deepEqual(assets.sort(),['index.js','src/selection.js']);
  await page.locator('em').dblclick();
  await click('.chip');await page.locator('#range').selectOption('0');
  await page.locator('#mode').selectOption('1');
@@ -132,9 +135,15 @@ try{
  await click('#save');await click('#read');
  assert.equal(files.size,2);
  assert.equal([...files.values()].filter(x=>x[0]===31).length,1);
- assert.ok(!assets.includes('review.js'));
+ assert.ok(assets.includes('src/analysis/model.js'));
+ assert.ok(!assets.includes('src/library/list.js'));
+ assets.length=0;
  await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('.item').waitFor();
  assert.match(await page.locator('.item').innerText(),/give up/);
+ assert.ok(assets.includes('src/library/list.js'));
+ for(const module of ['analysis/model','review','transfer/screen','library/edit','library/bulk']){
+    assert.ok(!assets.includes('src/'+module+'.js'),module+' loaded too early');
+ }
  await click('#files');
  const large=Array.from({length:5000},(_,i)=>({term:'test'+i,meaning:'단어 '+i,sentence:'A test'+i,source:'샘플',translation:'예문',form:'명사'}));
  page.setDefaultTimeout(30000);

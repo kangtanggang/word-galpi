@@ -1,6 +1,7 @@
-import {key,languages,unique,tagsOf,allCards} from './core.js';
-import {esc,options,check,tags} from './view.js';
-import {bulk,manage,editWord} from './edit.js';
+import { allCards } from '../domain/cards.js';
+import { languages } from '../domain/language.js';
+import { key, unique, tagsOf } from '../domain/text.js';
+import { esc, options, check, tags } from '../ui/view.js';
 
 const pageSize=30;
 function searchable(w){
@@ -84,7 +85,7 @@ export async function showLibrary(a) {
         all('.item').forEach((button,i)=>{
             const w=rows[i];
             if(multi)$('#select'+i).onchange=e=>{if(e.target.checked)picked.add(w.id);else picked.delete(w.id);count();};
-            button.onclick=()=>multi?$('#select'+i).click():editWord(a,w);
+            button.onclick=()=>multi?$('#select'+i).click():openEditor(w);
         });
         count();
     }
@@ -116,16 +117,25 @@ export async function showLibrary(a) {
     };
     $('#language').onchange=e=>{state.lang=e.target.value;render();};
     $('#filter').onchange=e=>{state.filter=e.target.value;render();};
-    $('#manual').onclick=()=>editWord(a,null);
-    $('#manage').onclick=()=>manage(a,words,names);
+    function openEditor(word){
+        return guard(async()=>{
+            const { editWord }=await import('./edit.js');
+            if(a.dialog.open)editWord(a,word);
+        })();
+    }
+    $('#manual').onclick=()=>openEditor(null);
+    $('#manage').onclick=guard(async()=>{
+        const { manage }=await import('./bulk.js');
+        if(a.dialog.open)manage(a,words,names);
+    });
     for(const id of ['files','export','migrate']){
         if($('#'+id))$('#'+id).onclick=guard(async()=>{
-            const mod=await import('./transfer.js');
+            const mod=await import('../transfer/screen.js');
             if(a.dialog.open)mod.transfer(a,id==='export'?selection():words,words);
         });
     }
     if(cfg.study)$('#review').onclick=guard(async()=>{
-        const mod=await import('./review.js');
+        const mod=await import('../review.js');
         if(a.dialog.open)mod.startStudy(a,selection());
     });
     for(const id of ['bulkTags','star','cards','del']){
@@ -133,7 +143,11 @@ export async function showLibrary(a) {
         $('#'+id).onclick=guard(async()=>{
             if(!picked.size)throw Error('편집할 표현을 선택하세요.');
             const chosen=selection();
-            if(id==='bulkTags'||id==='cards')return bulk(a,chosen,names,id==='cards');
+            if(id==='bulkTags'||id==='cards'){
+                const { bulk }=await import('./bulk.js');
+                if(a.dialog.open)bulk(a,chosen,names,id==='cards');
+                return;
+            }
             if(id==='del'){
                 if(!confirm('선택한 표현 '+chosen.length+'개와 연결된 복습 카드를 삭제할까요?'))return;
                 await db.commit([],chosen.map(w=>w.id));

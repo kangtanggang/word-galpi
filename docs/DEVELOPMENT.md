@@ -2,19 +2,19 @@
 
 ## 모듈과 확장 지점
 
-| 파일 | 책임 |
+| 위치 | 맡은 일 |
 |---|---|
-| index.js, selection.js | 실행 버튼, 토글, 선택 이벤트의 수명과 현재 메시지 범위 추출 |
-| app.js, view.js, theme.js | Shadow DOM 안에서 확인창, 결과 목록, 공통 UI와 모눈 디자인 구성 |
-| analyze.js | 언어 감지와 프로필 선택, 한 번의 모델 호출, JSON과 실제 원문 대조 |
-| core.js | 언어별 필드, 카드와 의미 데이터, 기본값, 복습 계산, 이전 카드 변환과 검증 |
-| store.js | 계정별 저장소, 묶음 단위 읽기와 쓰기, 버전 충돌 확인 |
-| library.js, edit.js | 목록, 필터, 검색, 태그와 일괄 편집, 단어와 의미 수정 |
-| settings.js | 언어별 분석 및 저장 정책, 복습·추천 설정 |
-| review.js | 복습 세션, 직접 입력과 자가 평가 |
-| transfer.js | JSON 백업 및 복원, Anki TSV 내보내기 |
+| `index.js`, `src/selection.js` | 메뉴와 토글, 원문 선택 감지 및 현재 메시지의 범위 추출 |
+| `src/app.js` | 창 열기와 닫기, 화면 전환, 작업 중복 방지, 설정과 저장소 연결 |
+| `src/domain/` | 언어와 기본값(language), 표제어 정규화와 태그(text), 단어·뜻·예문 검증과 추가(words), 카드 생성과 복습 계산(cards) |
+| `src/analysis/` | 분석 확인창(lookup), 프로필 목록(profiles), 프롬프트·모델 호출·응답 검사(model), 분석 결과와 선택 저장(results) |
+| `src/storage/` | 색인과 묶음의 읽기·쓰기 및 충돌 검사(notebook), 실리태번 파일 API와 압축 처리(server-files) |
+| `src/library/` | 목록과 검색·필터(list), 한 단어 편집(edit), 태그와 카드 일괄 편집(bulk) |
+| `src/transfer/` | 백업 변환과 Anki TSV 생성(formats), 파일 선택과 다운로드 화면(screen) |
+| `src/ui/` | 공통 화면 요소와 텍스트 이스케이프(view), 모눈 테마(theme) |
+| `src/settings.js`, `src/review.js` | 언어별 설정 화면, 복습 진행과 자가 평가 |
 
-새 분석 필드는 core.js의 필드 정의와 analyze.js의 응답 규칙을 함께 변경합니다. 예문에만 귀속될 값은 examples, 의미별 정보는 senses, 공통 태그는 표제어에 둡니다. 변경 후 galpi-v1·galpi-v2 백업 호환과 선택 저장 동작을 검사합니다. 추후 음성 파일은 예문 ID를 통해 별도 저장소와 연결할 수 있습니다.
+새 분석 필드는 `src/domain/language.js`의 필드 정의와 `src/analysis/model.js`의 응답 규칙을 함께 변경합니다. 예문에만 귀속될 값은 examples, 의미별 정보는 senses, 공통 태그는 표제어에 둡니다. 변경 후 galpi-v1·galpi-v2 백업 호환과 선택 저장 동작을 검사합니다. 추후 음성 파일은 예문 ID를 통해 별도 저장소와 연결할 수 있습니다.
 
 ## 저장 시 동작
 

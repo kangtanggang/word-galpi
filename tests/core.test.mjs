@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prefs,appendRow,wordKey,makeWord,addCards,blank,grade,legacy,validateWord} from '../core.js';
-import {notebook} from '../store.js';
-import {parseResults,buildPrompt,detect} from '../analyze.js';
-import {restore,tsv} from '../transfer.js';
+import { prefs, detect } from '../src/domain/language.js';
+import { wordKey } from '../src/domain/text.js';
+import { appendRow, makeWord, validateWord } from '../src/domain/words.js';
+import { addCards, blank, grade } from '../src/domain/cards.js';
+import { notebook } from '../src/storage/notebook.js';
+import { parseResults, buildPrompt } from '../src/analysis/model.js';
+import { restore, tsv } from '../src/transfer/formats.js';
 const row={lang:'en',source:'Kim',term:'give up',form:'gave up',pos:'구동사',meaning:'포기하다',level:'A2',exam:['TOEIC','다른 시험'],sentence:'I gave up today.',translation:'오늘 포기했다.',nuance:'그만두다',synonyms:'quit'};
 const req={lang:'en',focus:'up',profile:'demo',context:row.sentence,scope:row.sentence,mode:1,limit:2,source:'Kim'};
 function word(i=0){

@@ -2,29 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {runtimeFiles, resolveModule} from '../tools/modules.mjs';
 const root=new URL('../',import.meta.url);
 const read=p=>readFileSync(new URL(p,root),'utf8');
 const manifest=JSON.parse(read('manifest.json'));
-const files=readdirSync(root).filter(s=>s.endsWith('.js'));
+const files=runtimeFiles(manifest.js);
 
-test('manifest, module syntax and lazy startup',()=>{
-    assert.ok(files.includes(manifest.js));
-    assert.match(manifest.version,/^\d+\.\d+\.\d+/);
-    const immediate=new Set();
-    function walk(f){
-        if(immediate.has(f))return;
-        immediate.add(f);
-        for(const m of read(f).matchAll(/^import .+ from ['"]\.\/([^'"]+)['"]/gm))walk(m[1]);
+function dependencies(file,includeLazy){
+    const source=read(file);
+    const imports=[...source.matchAll(/^import .+ from ['"]([^'"]+)['"]/gm)];
+    if(includeLazy)imports.push(...source.matchAll(/\bimport\(['"]([^'"]+)['"]\)/g));
+    return imports.map(m=>resolveModule(file,m[1]));
+}
+
+function graph(includeLazy){
+    const visited=new Set(),stack=[];
+    function visit(file){
+        assert.ok(!stack.includes(file),'Import cycle: '+[...stack,file].join(' -> '));
+        if(visited.has(file))return;
+        assert.ok(files.includes(file),stack.at(-1)+' -> '+file);
+        stack.push(file);
+        for(const next of dependencies(file,includeLazy))visit(next);
+        stack.pop();
+        visited.add(file);
     }
-    walk(manifest.js);
-    assert.deepEqual([...immediate].sort(),['index.js','selection.js']);
-    for(const f of files){
-        execFileSync(process.execPath,['--check',fileURLToPath(new URL(f,root))]);
-        for(const [,name] of read(f).matchAll(/(?:from\s+|import\()['"]\.\/([^'"]+)['"]/g))
-            assert.ok(files.includes(name),f+' -> '+name);
+    visit(manifest.js);
+    return [...visited].sort();
+}
+
+test('manifest, module paths, cycles and lazy startup',async()=>{
+    assert.match(manifest.version,/^\d+\.\d+\.\d+$/);
+    assert.deepEqual(readdirSync(root).filter(name=>name.endsWith('.js')),[manifest.js]);
+    assert.deepEqual(graph(false),[manifest.js,'src/selection.js']);
+    assert.deepEqual(graph(true),files);
+    // The entry mounts the launcher. All other modules must import without a DOM or server.
+    execFileSync(process.execPath,['--check',manifest.js],{cwd:root});
+    for(const file of files.slice(1))await import(new URL(file,root));
+});
+
+test('domain, storage and shared UI have one-way dependencies',()=>{
+    for(const file of files){
+        const layer=file.split('/')[1];
+        if(!['domain','storage','ui'].includes(layer))continue;
+        for(const next of dependencies(file,true)){
+            assert.ok(next.startsWith('src/domain/')||next.startsWith('src/'+layer+'/'),file+' -> '+next);
+        }
     }
 });
+
 test('local documentation links and release notes',()=>{
     assert.ok(read('CHANGELOG.md').includes(manifest.version));
     for(const dir of ['','docs/']){

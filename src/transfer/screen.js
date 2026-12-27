@@ -1,48 +1,13 @@
-import {legacy,validateWord,wordKey,uid,tagsOf,languages,normalize} from './core.js';
-import {check} from './view.js';
+import { check } from '../ui/view.js';
+import { columns, tsv, restore } from './formats.js';
 
-const columns={Word:'표제어',Meaning:'뜻',Reading:'발음',PartOfSpeech:'유형',Example:'예문',Translation:'번역',Nuance:'뉘앙스',Language:'언어',Tags:'태그'};
-function tsvCell(value){
-    const s=normalize(value);
-    return /["\t\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
-}
-export function tsv(words,fields=Object.keys(columns),simple=false){
-    const order=simple?['Front','Back',...(fields.includes('Tags')?['Tags']:[])]:['GalpiID',...fields];
-    const lines=['#separator:Tab','#html:false'];
-    if(order.includes('Tags'))lines.push('#tags column:'+(order.indexOf('Tags')+1));
-    lines.push('#columns:'+order.join('\t'));
-    for(const w of words){
-        const values={Word:w.term,Language:languages[w.lang],Tags:tagsOf(w).map(t=>t.replace(/\s+/g,'_')).join(' ')};
-        const backs=[];
-        for(const s of w.senses){
-            const row={...values,GalpiID:w.id+'-'+s.id,Meaning:s.meaning,Reading:s.reading,PartOfSpeech:s.pos,Nuance:s.nuance,
-                Example:s.examples.map(e=>e.sentence).filter(Boolean).join(' / '),Translation:s.examples.map(e=>e.translation).filter(Boolean).join(' / ')};
-            if(simple)backs.push(fields.filter(id=>!['Word','Tags'].includes(id)).map(k=>row[k]).filter(Boolean).join(' · '));
-            else lines.push(order.map(k=>tsvCell(row[k])).join('\t'));
-        }
-        if(simple)lines.push(order.map(k=>tsvCell(({Front:w.term,Back:backs.join(' ／ '),Tags:values.Tags})[k])).join('\t'));
-    }
-    return lines.join('\n')+'\n';
-}
 function download(file,raw){
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([raw],{type:file.endsWith('json')?'application/json':'text/tab-separated-values;charset=utf-8'}));
     link.download=file;link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
-export function restore(data,words){
-    const items=data?.format==='galpi-v1'&&Array.isArray(data.cards)?legacy(data.cards):data?.format==='galpi-v2'?data.words:null;
-    if(!Array.isArray(items))throw Error('갈피 JSON 백업인지 확인해 주세요.');
-    const seen=new Set(words.map(wordKey)),ids=new Set(words.map(w=>w.id)),fresh=[];
-    for(const w of items){
-        validateWord(w);
-        if(seen.has(wordKey(w)))continue;
-        if(ids.has(w.id))w.id=uid();
-        seen.add(wordKey(w));ids.add(w.id);
-        fresh.push(w);
-    }
-    return {fresh,skipped:items.length-fresh.length};
-}
+
 export function transfer(a,subset,words){
     const {$,show,guard,status}=a;
     const old=a.context().extensionSettings.galpiNotebook;

@@ -1,5 +1,5 @@
 // Only the launcher and native text selection are active while reading.
-import { listen } from './selection.js';
+import { listen } from './src/selection.js';
 
 const context = () => SillyTavern.getContext();
 const enabled = () => {
@@ -19,7 +19,7 @@ async function launch(selection) {
     if (opening || ui.querySelector('dialog[open]')) return;
     opening = true;
     try {
-        const { openNotebook } = await import('./app.js');
+        const { openNotebook } = await import('./src/app.js');
         await openNotebook({ui,context,selection,sync});
     } catch (err) {
         console.error('Galpi',err);
@@ -61,4 +61,3 @@ function mount() {
 mount();
 const ctx=context();
 if(ctx.eventTypes?.APP_READY)ctx.eventSource?.on(ctx.eventTypes.APP_READY,mount);
-

@@ -1,5 +1,7 @@
-import {wordKey,kinds,blank,grade,key} from './core.js';
-import {esc,check,input,options,marked,extras} from './view.js';
+import { kinds, blank, grade } from './domain/cards.js';
+import { key, wordKey } from './domain/text.js';
+import { esc, options, check, input, marked, extras } from './ui/view.js';
+
 const grades=['다시','어려움','보통','쉬움'];
 const delay=d=>!d?'10분':d<1?Math.round(d*24)+'시간':Number(d.toFixed(1))+'일';
 

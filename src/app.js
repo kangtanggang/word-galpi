@@ -1,0 +1,89 @@
+import { prefs } from './domain/language.js';
+import { notebook } from './storage/notebook.js';
+import { serverFiles } from './storage/server-files.js';
+import { theme } from './ui/theme.js';
+
+export function openNotebook({ui,context,selection,sync}) {
+    const $=s=>ui.querySelector(s);
+    const all=s=>[...ui.querySelectorAll(s)];
+    if(!$('#sheetStyle')){
+        const style=document.createElement('style');
+        style.id='sheetStyle';
+        style.textContent=theme;
+        ui.append(style);
+    }
+    const dialog=document.createElement('dialog');
+    dialog.lang='ko';
+    dialog.setAttribute('aria-label','갈피 단어장');
+    ui.append(dialog);
+    const demo=!!globalThis.GALPI_OFFLINE_DEMO;
+    const db=notebook(demo?globalThis.GALPI_OFFLINE_DEMO.files:serverFiles(context));
+    const current=context().extensionSettings;
+    const cfg=prefs(current.galpi2??{enabled:current.galpiNotebook?.enabled!==false});
+    const controller=new AbortController();
+    function persist(){
+        context().extensionSettings.galpi2=structuredClone(cfg);
+        context().saveSettingsDebounced();
+        sync();
+    }
+    let busy=false, saving=false;
+    function status(msg,bad=false){
+        const el=dialog.querySelector('.status');
+        if(!el)return;
+        el.textContent=msg;
+        el.classList.toggle('error',bad);
+        if(bad)el.scrollIntoView({block:'nearest'});
+    }
+    function guard(fn,write=false){
+        return async ev=>{
+            if(busy||!dialog.open)return;
+            busy=true;saving=write;
+            const btn=ev?.currentTarget;
+            const form=$('main');
+            if(btn)btn.disabled=true;
+            form.inert=true;
+            dialog.setAttribute('aria-busy','true');
+            try {await fn(ev);}
+            catch(e){if(dialog.open)status(e.message||'작업 중 문제가 생겼어요.',true);}
+            finally {
+                busy=saving=false;
+                if(btn)btn.disabled=false;
+                form.inert=false;
+                dialog.removeAttribute('aria-busy');
+            }
+        };
+    }
+    function show(html,highlight=''){
+        if(controller.signal.aborted)return;
+        const date=new Date();
+        const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join(' / ');
+        dialog.innerHTML=`<div class="rings" aria-hidden="true"></div>
+        <header><div class="row"><strong>갈피</strong><time>${today}</time></div>
+        <div class="row"><button id="library" class="plain ${highlight==='library'?'on':''}">단어장</button><button class="plain ${highlight==='settings'?'on':''}" id="settings">설정</button>
+        <button id="close" class="plain" aria-label="닫기">×</button></div></header>
+        <main>${html}</main><div class="status" role="status"></div>`;
+        $('#close').onclick=()=>{if(!saving)dialog.close();};
+        $('#library').onclick=guard(()=>library());
+        $('#settings').onclick=guard(()=>settings());
+        dialog.scrollTop=0;
+    }
+    async function library(){
+        const mod=await import('./library/list.js');
+        if(dialog.open)await mod.showLibrary(a);
+    }
+    async function settings(){
+        const mod=await import('./settings.js');
+        if(dialog.open)mod.showSettings(a);
+    }
+    async function openSelection(){
+        const mod=await import('./analysis/lookup.js');
+        if(dialog.open)mod.lookup(a);
+    }
+    const a={$,all,show,status,guard,db,dialog,context,cfg,persist,demo,library,settings,selection,lookup:openSelection,signal:controller.signal};
+    dialog.oncancel=e=>{if(saving)e.preventDefault();};
+    dialog.onclose=()=>{controller.abort();dialog.replaceChildren();dialog.remove();};
+    dialog.onkeydown=e=>e.stopPropagation();
+    dialog.showModal();
+    show('<p class="box">단어장을 열고 있어요…</p>');
+    guard(selection?openSelection:library)();
+}

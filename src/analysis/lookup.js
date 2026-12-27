@@ -1,0 +1,58 @@
+import { languages, modes, ranges, detect } from '../domain/language.js';
+import { key } from '../domain/text.js';
+import { esc, options, input, marked } from '../ui/view.js';
+import { analyze } from './model.js';
+import { profiles } from './profiles.js';
+import { results } from './results.js';
+
+export function lookup(a){
+    const {selection,signal}=a;
+    const {$,cfg,show,context,status,guard,demo}=a;
+    const {term,paragraph,sentence,message,source}=selection;
+    const lang=detect(/[\u3040-\u30ff\p{Script=Han}]/u.test(term)?paragraph:term);
+    const ps=profiles(context());
+    const profile=cfg.profile||context().extensionSettings.connectionManager?.selectedProfile;
+    const areas=[sentence,paragraph,message];
+    show(`<section class="sheet"><div class="bar"><span class="label">${esc(source||'선택한 표현')}</span><small>→ 한국어</small></div>
+       <div class="grid"><h1>${esc(term)}</h1><div class="example">${marked(sentence,term)}</div></div></section>
+       <div class="two"><label>학습 언어<select id="lang">${options(languages,lang)}</select></label>
+       <label>연결 프로필<select id="profile"><option value="">프로필 선택</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),profile)}</select></label></div>
+       <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
+       <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
+       <p class="hint" id="summary"></p>
+       <details id="previewText"><summary>전송할 원문 확인 및 수정</summary>
+       ${input('focus','선택 표현',term)}${input('scope','분석 대상','',true)}${input('text','참고 문맥','',true)}
+       <p class="hint">범위를 바꾸면 해당 원문을 다시 불러와요.</p></details>
+       <p class="hint">${demo?'체험용 예시만 사용해요. 외부 전송이 없어요.':'분석할 때 위 원문과 언어별 분석 지시를 선택한 프로필로 보내요. 모델 사용료가 들 수 있어요.'}</p>
+       <div class="actions"><button id="cancel">취소</button><button class="primary" id="analyze">${demo?'예시 분석':'분석하기'}</button></div>`);
+    function summary(){
+        const l=cfg.langs[$('#lang').value];
+        $('#summary').textContent='내 수준 · '+(l.level||'미설정')+'　'+(+$('#mode').value?'추가 추천 · '+(cfg.limit?cfg.limit+'개 이내':'제한 없음'):'선택한 의미 단위만 분석');
+    }
+    function range(){
+        const i=+$('#mode').value;
+        const min=Math.max(0,i-1);
+        for(const o of $('#range').options)o.disabled=+o.value<min;
+        if(+$('#range').value<min)$('#range').value=min;
+        $('#scope').value=i?areas[i-1]:$('#focus').value;
+        $('#text').value=areas[+$('#range').value];
+        summary();
+    }
+    range();
+    $('#mode').onchange=$('#range').onchange=range;
+    $('#lang').onchange=summary;
+    $('#focus').oninput=()=>{if(!+$('#mode').value)$('#scope').value=$('#focus').value;};
+    $('#cancel').onclick=()=>a.dialog.close();
+    $('#analyze').onclick=guard(async()=>{
+        const val=id=>$('#'+id).value.trim();
+        const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:val('scope'),context:val('text'),limit:cfg.limit,source};
+        if(!req.focus||!key(req.scope).includes(key(req.focus))||!key(req.context).includes(key(req.scope)))
+            throw Error('참고 문맥 안에 분석 대상과 선택 표현이 모두 있어야 해요.');
+        if(!req.profile)throw Error('연결 프로필을 선택하세요. 목록이 비어 있다면 연결 관리자에서 지원되는 프로필을 저장해 주세요.');
+        const opts=cfg.langs[req.lang];
+        status('선택한 표현을 분석하고 있어요…');
+        const rows=await analyze(context(),req,opts,signal);
+        if(signal.aborted)return;
+        await results(a,rows,opts);
+    });
+}

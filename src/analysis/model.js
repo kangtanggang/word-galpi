@@ -1,18 +1,7 @@
-import {languages,levels,types,fieldsFor,situations,normalize,key,wordKey,unique} from './core.js';
-export const modes=['선택 표현','문장','문단'];
-export const ranges=['문장','문단','메시지 전체'];
-export function detect(t) {
-    if(/[\u3040-\u30ff\uff66-\uff9f]/u.test(t))return 'ja';
-    if(/\p{Script=Han}/u.test(t))return 'zh';
-    return 'en';
-}
-export function profiles(ctx) {
-    try{
-        const service=ctx.ConnectionManagerRequestService;
-        if(!service?.sendRequest)return [];
-        return service.getSupportedProfiles?.()??ctx.extensionSettings.connectionManager?.profiles??[];
-    }catch{return [];}
-}
+import { languages, levels, situations, types, fieldsFor } from '../domain/language.js';
+import { normalize, key, wordKey, unique } from '../domain/text.js';
+import { profiles } from './profiles.js';
+
 export function buildPrompt(req,opts) {
     const {lang,mode,focus,scope,context,limit}=req;
     const fields=fieldsFor(lang);

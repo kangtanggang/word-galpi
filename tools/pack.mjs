@@ -9,10 +9,10 @@ if (git('rev-parse','--show-prefix')) throw Error('Run this in a dedicated word-
 const ref = git('rev-parse', 'HEAD');
 const {version, js} = JSON.parse(git('show', ref+':manifest.json'));
 if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version)) throw Error('Unexpected manifest version');
-const files = git('ls-tree','--name-only',ref).split('\n');
-const runtime = files.filter(f => /^[A-Za-z0-9_-]+\.js$/.test(f));
-if (!runtime.includes(js)) throw Error('Missing entry point');
-const payload = ['manifest.json', ...runtime, 'USAGE.md','UPDATES.md','DEVELOPMENT.md'];
+const runtime = git('ls-tree','-r','--name-only',ref,'--','src').split('\n').filter(f => f.endsWith('.js'));
+if (!runtime.length) throw Error('Missing source modules');
+git('cat-file','-e',ref+':'+js);
+const payload = ['manifest.json', js, ...runtime, 'docs/USAGE.md','docs/UPDATES.md','docs/DEVELOPMENT.md'];
 if (git('status','--porcelain')) console.warn('Packaging HEAD only. Uncommitted changes are excluded.');
 mkdirSync(new URL('../dist/',import.meta.url), {recursive:true});
 const target = 'dist/word-galpi-'+version+'.zip';

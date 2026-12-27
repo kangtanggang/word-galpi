@@ -12,7 +12,7 @@
 
 ## 새로 설치하기
 
-1. 설치 ZIP을 풀고 바로 아래에 manifest.json이 있는 **word-galpi** 폴더를 찾습니다. ZIP은 수동 설치용입니다.
+1. 설치 ZIP을 풀고 `manifest.json`, `index.js`, `src/`가 함께 있는 **word-galpi** 폴더를 찾습니다. 하위 폴더를 포함해 통째로 설치하세요. ZIP은 수동 설치용입니다.
 2. 실행하는 서버의 `data/<사용자 핸들>/extensions/` 아래에 word-galpi 폴더를 넣습니다. 기본 계정이라면 `SillyTavern/data/default-user/extensions/word-galpi/manifest.json`이 있어야 합니다. word-galpi 폴더가 두 겹이 되지 않도록 주의하세요.
 3. SillyTavern 화면을 새로고침합니다. 목록에 나타나지 않으면 서버를 다시 시작하고 확장 관리에서 **갈피 · 외국어 단어장**이 활성화되어 있는지 확인합니다.
 4. 입력창 옆 마법봉 메뉴나 확장 설정에서 **갈피 단어장 → 설정**을 엽니다. 연결 프로필을 지정하고 설정을 저장합니다. 기본값은 현재 선택된 연결 프로필입니다. 분석 직전 일시적으로 다른 프로필을 고를 수도 있습니다.

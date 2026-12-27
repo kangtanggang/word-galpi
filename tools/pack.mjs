@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const cwd = fileURLToPath(new URL('../', import.meta.url));
 const git = (...args) => execFileSync('git', args, {cwd, encoding:'utf8'}).trim();
-if (git('rev-parse','--show-prefix')) throw Error('Run this in a dedicated Galpi Git checkout.');
+if (git('rev-parse','--show-prefix')) throw Error('Run this in a dedicated word-galpi Git checkout.');
 const ref = git('rev-parse', 'HEAD');
 const {version, js} = JSON.parse(git('show', ref+':manifest.json'));
 if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version)) throw Error('Unexpected manifest version');
@@ -15,6 +15,6 @@ if (!runtime.includes(js)) throw Error('Missing entry point');
 const payload = ['manifest.json', ...runtime, 'USAGE.md','UPDATES.md','DEVELOPMENT.md'];
 if (git('status','--porcelain')) console.warn('Packaging HEAD only. Uncommitted changes are excluded.');
 mkdirSync(new URL('../dist/',import.meta.url), {recursive:true});
-const target = 'dist/Galpi-SillyTavern-'+version+'.zip';
-git('archive','--format=zip','--prefix=Galpi/','--output='+target,ref,'--',...payload);
+const target = 'dist/word-galpi-'+version+'.zip';
+git('archive','--format=zip','--prefix=word-galpi/','--output='+target,ref,'--',...payload);
 console.log(ref.slice(0,10),target);

@@ -9,4 +9,5 @@ const modules=readdirSync(path('../')).filter(s=>s.endsWith('.js')).map(file=>{
 });
 const js=`(()=>{const modules={${modules.join(',\n')}};const cache={};function load(id){return cache[id]??=modules[id]();}async function lazy(id){return load(id);}load('./index.js');})();`;
 mkdirSync(path('../dist/'),{recursive:true});
-writeFileSync(path('../dist/Galpi-Demo.html'),read('../demo/template.html').replace('/*EXTENSION*/',()=>js));
+const {version}=JSON.parse(read('../manifest.json'));
+writeFileSync(path('../dist/word-galpi-demo.html'),read('../demo/template.html').replace('{{VERSION}}',version).replace('/*EXTENSION*/',()=>js));

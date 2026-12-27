@@ -2,7 +2,7 @@
 
 SillyTavern에서 영어·일본어·중국어 표현을 골라 한국어로 이해하고, 읽던 문장으로 다시 공부하는 단어장입니다.
 
-[설치와 사용법](USAGE.md) · [2.0 업데이트](UPDATES.md) · [변경 이력](CHANGELOG.md) · [추후 계획](ROADMAP.md) · [개발 인계서](HANDOFF.md)
+[설치와 사용법](USAGE.md) · [1.0.0 기능 안내](UPDATES.md) · [변경 이력](CHANGELOG.md) · [추후 계획](ROADMAP.md) · [개발 인계서](HANDOFF.md)
 
 | 분석 전 확인 | 어휘와 뉘앙스 | 내 단어장 |
 |:---:|:---:|:---:|
@@ -10,7 +10,7 @@ SillyTavern에서 영어·일본어·중국어 표현을 골라 한국어로 이
 
 ## 처음 쓰는 분께
 
-1. 설치 ZIP의 **Galpi** 폴더를 SillyTavern의 사용자별 extensions 폴더에 넣고 새로고침합니다. [1.x 데이터 이전과 경로 안내](USAGE.md)
+1. 설치 ZIP의 **word-galpi** 폴더를 SillyTavern의 사용자별 extensions 폴더에 넣고 새로고침합니다. [시제품 데이터 이전과 경로 안내](USAGE.md)
 2. 마법봉 메뉴에서 **갈피 단어장 → 설정**을 열고 사용할 연결 프로필을 정합니다.
 3. 채팅 원문을 선택하고 책 버튼을 누릅니다. 전송할 내용을 확인한 뒤 **분석하기**를 눌러야 모델을 호출합니다.
 4. 공부할 표현을 골라 저장합니다. 같은 표제어는 기존 뜻에 예문을 추가하거나 새 뜻을 만들 수 있습니다.
@@ -28,4 +28,4 @@ SillyTavern에서 영어·일본어·중국어 표현을 골라 한국어로 이
 | 기획 의도와 화면 | [기능 명세](docs/SPEC.md) · [설계 결정](docs/DECISIONS.md) · [디자인](docs/DESIGN.md) |
 | 구현과 검증 | [아키텍처와 테스트](docs/ARCHITECTURE.md) · [저장 형식](docs/DATA_SCHEMA.md) · [모듈별 역할](DEVELOPMENT.md) |
 
-기본 검사는 `npm test`, 오프라인 체험판 생성은 `npm run build`입니다. 결과 파일은 `dist/Galpi-Demo.html`입니다. `npm run pack:extension`은 커밋된 HEAD로 설치 ZIP을 만듭니다.
+기본 검사는 `npm test`, 오프라인 체험판 생성은 `npm run build`입니다. 결과 파일은 `dist/word-galpi-demo.html`입니다. `npm run pack:extension`은 커밋된 HEAD로 설치 ZIP을 만듭니다.

@@ -51,8 +51,8 @@ export function transfer(a,subset,words){
         <p class="hint">뜻, 원문, 화자, 태그, 복습 기록을 포함해요. 설정과 연결 프로필은 제외해요.</p>
         <div class="actions"><button id="backup">JSON 저장</button><button id="restore">불러오기</button></div>
         <input id="file" type="file" accept=".json,application/json" hidden>
-        <p class="hint">1.x와 2.x 백업을 지원해요. 같은 언어의 기존 표제어는 건너뛰어요.</p></div>
-        ${old?.cards?.length?'<div class="box"><b>1.x에서 이전</b><p class="hint">이전 설정에 남은 카드를 먼저 백업하세요. 복사 후 별도 확인을 거쳐 이전 데이터를 정리할 수 있어요.</p><div class="actions"><button id="oldBackup">이전 백업</button><button id="oldImport">가져오기</button></div></div>':''}
+        <p class="hint">시제품과 현재 버전의 백업을 지원해요. 같은 언어의 기존 표제어는 건너뛰어요.</p></div>
+        ${old?.cards?.length?'<div class="box"><b>시제품에서 이전</b><p class="hint">이전 설정에 남은 카드를 먼저 백업하세요. 복사 후 별도 확인을 거쳐 이전 데이터를 정리할 수 있어요.</p><div class="actions"><button id="oldBackup">이전 백업</button><button id="oldImport">가져오기</button></div></div>':''}
         <hr><h2>Anki 내보내기</h2><p class="hint">선택 또는 검색 결과 ${subset.length}개 · 일정 동기화 없음</p>
         <label>형식<select id="layout"><option value="simple">기본 노트 · 앞면과 뒷면</option><option value="fields">필드별 · 의미마다 한 행</option></select></label>
         <div class="two">${Object.entries(columns).map(([id,label])=>check('out'+id,label,true,['Word','Meaning'].includes(id)?'disabled':'')).join('')}</div>
@@ -69,7 +69,7 @@ export function transfer(a,subset,words){
         const {fresh,skipped}=restore(data,words);
         if(!confirm(fresh.length+'개를 추가하고 기존 표제어 '+skipped+'개를 건너뛸까요?'))return;
         await a.db.commit(fresh);
-        if(migrate&&!skipped&&confirm('이전이 끝났어요. 실리태번 설정에서 복사한 1.x 카드 목록을 비울까요?')){
+        if(migrate&&!skipped&&confirm('이전이 끝났어요. 실리태번 설정에서 복사한 시제품 카드 목록을 비울까요?')){
             old.cards=[];a.persist();
         }
         await a.library();status(fresh.length+'개 추가 · '+skipped+'개 중복');

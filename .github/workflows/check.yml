@@ -23,9 +23,9 @@ jobs:
       - run: npm run pack:extension
       - uses: actions/upload-artifact@v4
         with:
-          name: Galpi-build
+          name: word-galpi-build
           path: |
-            dist/Galpi-SillyTavern-*.zip
-            dist/Galpi-Demo.html
+            dist/word-galpi-*.zip
+            dist/word-galpi-demo.html
           if-no-files-found: error
           retention-days: 7

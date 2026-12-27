@@ -17,7 +17,7 @@ try{
     const loc=s=>page.locator(s);
     const click=s=>loc(s).click();
     const shot=name=>page.screenshot({path:pathUtil.join(out,(mobile?'m-':'d-')+name+'.png')});
-    await page.goto(pathToFileURL(pathUtil.join(root,'dist','Galpi-Demo.html')).href);
+    await page.goto(pathToFileURL(pathUtil.join(root,'dist','word-galpi-demo.html')).href);
     await shot('reader');
     if(mobile)await click('#preview');else {await loc('em').first().dblclick();await click('.chip');}
     await loc('#mode').selectOption('2');
@@ -76,7 +76,7 @@ try{
  page.setDefaultTimeout(4000);
  const errors=[];
  page.on('pageerror',e=>{console.log(e.stack);errors.push(e.message)});
- const manifest=require('../manifest.json'), prefix='/scripts/extensions/third-party/Galpi/';
+ const manifest=require('../manifest.json'), prefix='/scripts/extensions/third-party/word-galpi/';
  const files=new Map(),assets=[],traffic=[];
  let interrupt=true;
  await page.route('**/*',route=>{

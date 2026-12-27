@@ -1,11 +1,13 @@
-# 데이터 명세 · 2.x
+# 데이터 명세 · galpi-v2
+
+제품 버전은 1.0.0이다. 백업과 서버 파일의 v2는 저장 형식 번호이며 제품 버전과 독립적으로 유지한다.
 
 ## 저장 위치
 
 | 구분 | 위치와 역할 |
 |---|---|
 | 환경설정 | `extensionSettings.galpi2`에 토글, 프로필 ID, 범위, 언어별 설정, 복습 기본값과 사용자 태그 표시 설정 |
-| 이전 설정 | `extensionSettings.galpiNotebook.cards`에서 1.x 자료를 읽는다. 사용자 확인 없이 이전 목록을 비우지 않는다. |
+| 이전 설정 | `extensionSettings.galpiNotebook.cards`에서 시제품 카드를 읽는다. 사용자 확인 없이 이전 목록을 비우지 않는다. |
 | 색인 | 계정별 `user/files/Galpi_v2_index.txt`에 version, rev, pages 저장 |
 | 묶음 | 각 페이지의 name과 keys가 파일과 정규화된 표제어 목록을 나타낸다. 한 파일에 최대 128개 표제어를 저장한다. |
 | 사용자 백업 | `format` 값이 `galpi-v2`인 객체의 words 배열. 연결 프로필이나 API 키를 넣지 않는다. |

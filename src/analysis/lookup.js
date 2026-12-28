@@ -50,7 +50,7 @@ export function lookup(a){
     $('#cancel').onclick=()=>a.dialog.close();
     function request(){
         const val=id=>$('#'+id).value.trim();
-        const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:val('scope'),context:val('text'),limit:cfg.limit,source};
+        const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:val('scope'),context:val('text'),sentence,limit:cfg.limit,source};
         const preset=presetAt(cfg.prompts,$('#lookupPreset')?.value);
         return {req,opts:{...cfg.langs[req.lang],base:preset.base,edits:preset.edits}};
     }

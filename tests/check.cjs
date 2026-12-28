@@ -72,8 +72,9 @@ try{
     await click('#manual');await loc('#term').fill('run');await loc('#meaning0').fill('달리다');
     await click('#save');await loc('.item').nth(4).waitFor();
     await click('#settings');await loc('#instructions').fill('추가 요청 보존');
-    await click('#promptTab');await loc('#edit-role').waitFor();
-    assert.equal(await loc('#edit-role').isEditable(),false);
+    await click('#promptTab');await loc('#edit-translation').waitFor();
+    assert.equal(await loc('#edit-translation').isEditable(),false);
+    assert.equal(await loc('#edit-role').count(),0);
     await loc('#preset').selectOption('-1');
     assert.equal(await loc('#edit-extraction').isEditable(),false);
     await click('#samplePreview summary');
@@ -191,7 +192,7 @@ try{
  await page.locator('.promptPreview').filter({hasText:'Give up now'}).waitFor();
  const preview=await page.locator('.promptPreview').textContent();
  assert.match(preview,/form은 focus가 포함된/);
- assert.doesNotMatch(preview,/구동사와 전치사 결합/);
+ assert.doesNotMatch(preview,/목적어가 끼어든 구동사/);
  assert.doesNotMatch(preview,/private|Stay here/);
  await click('#previewPrompt summary');
  assert.equal(await page.evaluate(()=>requests.length),0);assert.equal(notebookReads(),0);
@@ -229,6 +230,8 @@ try{
  await page.locator('.status.error').waitFor();
  await click('#analyze');
  await page.locator('#dest0').waitFor();
+ const sent=await page.evaluate(()=>JSON.parse(requests.at(-1).messages[1].content));
+ assert.equal(sent.focusSentence,'Give up now.');assert.match(sent.context,/Stay here/);
  assert.equal(notebookReads()-start,2);
  await click('#close');await click('#extensionsMenu .galpi-open');
  await page.locator('#matches').getByText('5001개 표현').waitFor();

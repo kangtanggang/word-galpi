@@ -133,8 +133,8 @@ test('original and current prompts keep their field rules, request order and sav
     assert.match(old[0].content,/form은 focus가 포함된/);
     assert.match(old[0].content,/nuance = 한국어 뜻이 비슷한/);
     assert.match(old[0].content,/literal = 예문 직역\n학습자 요청 별도 지시\n출력 구조/);
-    assert.doesNotMatch(old[0].content,/구동사와 전치사 결합/);
-    assert.match(current[0].content,/구동사와 전치사 결합/);
+    assert.doesNotMatch(old[0].content,/목적어가 끼어든 구동사|gave…up/);
+    assert.match(current[0].content,/목적어가 끼어든 구동사/);
     assert.match(current[0].content,/학습자 요청 별도 지시\n다음 필수 규칙/);
     const saved={active:1,items:[{name:'이미 저장한 프리셋',edits:{}}]};
     assert.equal(presetAt(saved),saved.items[0]);
@@ -151,6 +151,31 @@ test('original and current prompts keep their field rules, request order and sav
     updateSection(copy,'en','');
     assert.deepEqual(copy.edits,{});
     assert.deepEqual(buildPrompt(req,{...opts,...copy}),old);
+});
+test('the selected sentence is sent by the current prompt only while it is in the visible context',()=>{
+    const opts=prefs().langs.en;
+    const r={...req,mode:0,scope:'up',context:'He looked up. I gave him up.',sentence:'I gave him up.'};
+    const [system,user]=buildPrompt(r,opts);
+    assert.equal(JSON.parse(user.content).focusSentence,r.sentence);assert.match(system.content,/focusSentence 속 focus/);
+    assert.deepEqual(buildPrompt(r,{...opts,...original}),buildPrompt({...r,sentence:undefined},{...opts,...original}));
+    for(const change of [{context:'He looked up.'},{context:r.sentence},{focus:'looked'},{sentence:undefined}]){
+        assert.doesNotMatch(JSON.stringify(buildPrompt({...r,...change},opts)),/focusSentence/);
+    }
+});
+test('quote style differences are accepted and the original text is kept',()=>{
+    const context='He looked up.\n“I didn’t give him up,” she said.';
+    const parse=item=>parseResults(JSON.stringify({items:[{...row,...item}]}),{...req,mode:0,context,scope:'up'},prefs().langs.en);
+    const [r]=parse({form:"didn't give…up",sentence:'"I didn\'t give him up," she said.'});
+    assert.equal(r.sentence,'“I didn’t give him up,” she said.');assert.equal(r.form,'didn’t give…up');
+    assert.equal(blank(r),'“I _____ him _____,” she said.');
+    assert.throws(()=>parse({form:'give up',sentence:'"I didn\'t give him up," she said.'}));
+});
+test('a selection across sentences accepts one of its sentences',()=>{
+    const r={...req,mode:0,focus:'left. He stayed',scope:'left. He stayed',context:'She left. He stayed. We left early.'};
+    const parse=(form,sentence)=>parseResults(JSON.stringify({items:[{...row,term:'leave',form,sentence}]}),r,prefs().langs.en);
+    assert.equal(parse('left','She left.')[0].sentence,'She left.');
+    assert.throws(()=>parse('left','We left early.'));
+    assert.throws(()=>parse('She','She left.'));
 });
 test('preset copies, defaults, duplicate imports and isolated export',()=>{
     const book={active:0,items:[]};

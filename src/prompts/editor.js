@@ -106,7 +106,7 @@ export function promptEditor(a, langs, initialLanguage) {
         $('#copyPreset').textContent=locked?'복제해서 편집':'복제';
         $('#importPreset').textContent=locked?'프리셋 가져오기':'가져오기';
         $('#presetHint').textContent=locked
-            ? (preset===original?'기존의 짧은 공통 지침으로 분석해요.':'말투와 표현 강도를 살리고 언어별 지침을 적용해요.')+' 복제하면 편집할 수 있어요.'
+            ? (preset===original?'기존의 공통 지침으로 분석해요.':'말투와 표현 강도를 살리고 언어별 지침을 적용해요.')+' 복제하면 편집할 수 있어요.'
             : (preset.base==='original'?'기존':'현재')+' 프롬프트를 바탕으로 만들었어요. 수정한 부분만 저장해요.';
         renderSections();
     }

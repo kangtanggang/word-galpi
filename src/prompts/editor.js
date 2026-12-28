@@ -1,8 +1,8 @@
 import { languages } from '../domain/language.js';
 import { options } from '../ui/view.js';
 import { promptPreview } from '../analysis/model.js';
-import { sections } from './defaults.js';
-import { builtIn, presetAt, presetNames, addPreset, updateSection, validateBook, exportPreset, importPreset, textLimit } from './presets.js';
+import { sectionsFor } from './defaults.js';
+import { builtIn, original, isBuiltIn, presetAt, presetOptions, addPreset, updateSection, validateBook, exportPreset, importPreset, textLimit } from './presets.js';
 
 const samples = {
     en:['up','She never gave up.'],
@@ -46,7 +46,8 @@ export function promptEditor(a, langs, initialLanguage) {
         const [focus,context]=samples[lang];
         const mode=+$('#mode').value;
         const req={lang,focus,context,scope:mode?context:focus,mode,limit:+$('#limit').value};
-        const opts={...langs[lang],edits:presetAt(book).edits};
+        const {base,edits}=presetAt(book);
+        const opts={...langs[lang],base,edits};
         $('#sampleText').textContent=promptPreview(req,opts);
     }
     $('#samplePreview').ontoggle=preview;
@@ -54,19 +55,23 @@ export function promptEditor(a, langs, initialLanguage) {
 
     function renderSections(){
         const preset=presetAt(book);
-        const locked=preset===builtIn;
-        const ids=Object.keys(sections).filter(id=>tab==='common'?!Object.hasOwn(languages,id):tab===id);
+        const locked=isBuiltIn(preset);
+        const sections=sectionsFor(preset.base);
+        const ids=Object.keys(sections).filter(id=>tab==='common'?!Object.hasOwn(languages,id):tab===id)
+            .filter(id=>!locked || sections[id].text);
+        const first=preset===original && tab==='common'?'extraction':ids[0];
         for(const button of all('#promptPanel [data-tab]')){
             const active=button.dataset.tab===tab;
             button.classList.toggle('active',active);
             button.setAttribute('aria-pressed',String(active));
         }
-        $('#sections').innerHTML=ids.map((id,i)=>`<details class="promptBlock" ${i===0?'open':''}>
+        $('#sections').innerHTML=ids.map(id=>`<details class="promptBlock" ${id===first?'open':''}>
             <summary>${sections[id].title} <small id="changed-${id}"></small></summary>
             <textarea rows="5" aria-label="${sections[id].title}" id="edit-${id}" maxlength="${textLimit}" ${locked?'readonly':''}></textarea>
             <div class="bar promptFooter"><small id="length-${id}"></small>
             <button class="plain" id="reset-${id}">기본값 복원</button></div>
         </details>`).join('');
+        if(!ids.length)$('#sections').innerHTML='<p class="hint">기존 프롬프트는 세 언어에 공통 지침을 사용해요. 복제하면 언어별 지침을 추가할 수 있어요.</p>';
         for(const id of ids){
             const area=$('#edit-'+id), reset=$('#reset-'+id);
             const section=sections[id];
@@ -94,14 +99,15 @@ export function promptEditor(a, langs, initialLanguage) {
 
     function render(){
         const preset=presetAt(book);
-        const locked=preset===builtIn;
-        $('#preset').innerHTML=options(presetNames(book),book.active);
+        const locked=isBuiltIn(preset);
+        $('#preset').innerHTML=presetOptions(book);
         $('#presetName').value=preset.name;
         for(const id of ['presetLabel','removePreset','resetPreset','exportPreset','newPreset'])$('#'+id).hidden=locked;
         $('#copyPreset').textContent=locked?'복제해서 편집':'복제';
         $('#importPreset').textContent=locked?'프리셋 가져오기':'가져오기';
-        $('#presetHint').textContent=locked?'갈피 기본은 읽기 전용이에요. 복제하면 원하는 부분만 수정할 수 있어요.':
-            '공통 지침과 해당 언어 지침을 함께 써요. 내보내기에는 이름과 수정한 항목만 담겨요.';
+        $('#presetHint').textContent=locked
+            ? (preset===original?'기존의 짧은 공통 지침으로 분석해요.':'말투와 표현 강도를 살리고 언어별 지침을 적용해요.')+' 복제하면 편집할 수 있어요.'
+            : (preset.base==='original'?'기존':'현재')+' 프롬프트를 바탕으로 만들었어요. 수정한 부분만 저장해요.';
         renderSections();
     }
     for(const button of all('#promptPanel [data-tab]'))button.onclick=()=>{
@@ -112,7 +118,7 @@ export function promptEditor(a, langs, initialLanguage) {
     $('#preset').onchange=e=>{book.active=+e.target.value;render();};
     $('#presetName').oninput=e=>{
         const preset=presetAt(book);
-        if(preset===builtIn)return;
+        if(isBuiltIn(preset))return;
         preset.name=e.target.value;
         $('#preset').selectedOptions[0].textContent=preset.name || '이름을 입력하세요';
     };
@@ -125,13 +131,13 @@ export function promptEditor(a, langs, initialLanguage) {
     $('#newPreset').onclick=()=>create(builtIn,'내 프리셋');
     $('#copyPreset').onclick=()=>create(presetAt(book),presetAt(book).name+' 복사본');
     $('#removePreset').onclick=()=>{
-        if(!book.active || !confirm('선택한 프리셋을 삭제할까요?'))return;
+        if(isBuiltIn(presetAt(book)) || !confirm('선택한 프리셋을 삭제할까요?'))return;
         book.items.splice(book.active-1,1);
         book.active=0;
         render();
     };
     $('#resetPreset').onclick=()=>{
-        if(!book.active || !confirm('이 프리셋의 공통 및 세 언어 지침을 모두 기본값으로 복원할까요?'))return;
+        if(isBuiltIn(presetAt(book)) || !confirm('이 프리셋의 공통 및 세 언어 지침을 모두 기본값으로 복원할까요?'))return;
         presetAt(book).edits={};
         renderSections();
     };

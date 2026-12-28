@@ -8,7 +8,7 @@ import { notebook } from '../src/storage/notebook.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
 import { restore, tsv } from '../src/transfer/formats.js';
 import { sections } from '../src/prompts/defaults.js';
-import { builtIn, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
+import { builtIn, original, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
 const row={lang:'en',source:'Kim',term:'give up',form:'gave up',pos:'구동사',meaning:'포기하다',level:'A2',exam:['TOEIC','다른 시험'],sentence:'I gave up today.',translation:'오늘 포기했다.',nuance:'그만두다',synonyms:'quit'};
 const req={lang:'en',focus:'up',profile:'demo',context:row.sentence,scope:row.sentence,mode:1,limit:2,source:'Kim'};
 function word(i=0){
@@ -43,6 +43,33 @@ test('prompt sections follow the selected language and requested fields, indepen
         for(const id of [lang,'translation','tags','details'])assert.ok(system.includes('custom-'+id));
         assert.doesNotMatch(system,/custom-(en|nuance)/);
     }
+});
+test('original and current prompts keep their field rules, request order and saved IDs',()=>{
+    const opts={...prefs().langs.en,analyze:['nuance','literal'],prompt:'별도 지시'};
+    const old=buildPrompt(req,{...opts,...original});
+    const current=buildPrompt(req,{...opts,...builtIn});
+    assert.deepEqual(old[1],current[1]);
+    assert.match(old[0].content,/form은 focus가 포함된/);
+    assert.match(old[0].content,/nuance = 한국어 뜻이 비슷한/);
+    assert.match(old[0].content,/literal = 예문 직역\n학습자 요청 별도 지시\n출력 구조/);
+    assert.doesNotMatch(old[0].content,/구동사와 전치사 결합/);
+    assert.match(current[0].content,/구동사와 전치사 결합/);
+    assert.match(current[0].content,/학습자 요청 별도 지시\n다음 필수 규칙/);
+    const saved={active:1,items:[{name:'이미 저장한 프리셋',edits:{}}]};
+    assert.equal(presetAt(saved),saved.items[0]);
+    assert.equal(presetAt(saved,'0'),builtIn);
+    assert.equal(presetAt(saved,'-1'),original);
+    assert.equal(presetAt(),builtIn);
+    assert.throws(()=>updateSection(original,'role','change'));
+    addPreset(saved,original,'기존 복사본');
+    updateSection(presetAt(saved),'en','영어에만 적용');
+    const book={active:0,items:[]};
+    importPreset(book,exportPreset(presetAt(saved)));
+    const copy=presetAt(validateBook(book));
+    assert.match(buildPrompt(req,{...opts,...copy})[0].content,/영어에만 적용/);
+    updateSection(copy,'en','');
+    assert.deepEqual(copy.edits,{});
+    assert.deepEqual(buildPrompt(req,{...opts,...copy}),old);
 });
 test('preset copies, defaults, duplicate imports and isolated export',()=>{
     const book={active:0,items:[]};

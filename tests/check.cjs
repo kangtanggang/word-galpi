@@ -74,6 +74,12 @@ try{
     await click('#settings');await loc('#instructions').fill('추가 요청 보존');
     await click('#promptTab');await loc('#edit-role').waitFor();
     assert.equal(await loc('#edit-role').isEditable(),false);
+    await loc('#preset').selectOption('-1');
+    assert.equal(await loc('#edit-extraction').isEditable(),false);
+    await click('#samplePreview summary');
+    await loc('#sampleText').filter({hasText:'form은 focus가 포함된'}).waitFor();
+    await click('#samplePreview summary');
+    await loc('#preset').selectOption('0');
     await click('#copyPreset');await loc('#presetName').fill('문학 연습');
     await loc('#edit-role').fill('수정한 공통 지침');
     await click('[data-tab="en"]');
@@ -92,7 +98,7 @@ try{
     await click('#reset-en');
     assert.doesNotMatch(await loc('#edit-en').inputValue(),/영어 지침/);
     await loc('#presetFile').setInputFiles(presetFile);
-    await loc('#preset option').nth(2).waitFor({state:'attached'});
+    await loc('#preset option[value="2"]').waitFor({state:'attached'});
     assert.match(await loc('#edit-en').inputValue(),/영어 지침/);
     await click('#generalTab');assert.equal(await loc('#instructions').inputValue(),'추가 요청 보존');
     await click('#apply');await click('#close');await page.reload();await click('#preview');
@@ -107,6 +113,13 @@ try{
     page.once('dialog',d=>d.accept());await click('#removePreset');
     await click('#close');
     await click('#preview');assert.equal(await loc('#lookupPreset').inputValue(),'2');
+    await click('#settings');await click('#promptTab');
+    await loc('#preset').selectOption('-1');
+    await click('#apply');await click('#close');await page.reload();await click('#preview');
+    assert.equal(await loc('#lookupPreset').inputValue(),'-1');
+    await loc('#lookupPreset').selectOption('0');
+    await click('#close');await click('#preview');
+    assert.equal(await loc('#lookupPreset').inputValue(),'-1');
     await click('#close');
     assert.deepEqual(errors,[]);console.log(mobile?'mobile passed':'desktop passed');await page.close();
  }
@@ -163,9 +176,14 @@ try{
  await page.locator('#mode').selectOption('0');
  await page.locator('#range').selectOption('0');
  await page.locator('#profile').selectOption('lang');
+ assert.equal(await page.locator('#lookupPreset option').count(),2);
+ assert.equal(await page.locator('#lookupPreset').inputValue(),'0');
+ await page.locator('#lookupPreset').selectOption('-1');
  await click('#previewPrompt summary');
  await page.locator('.promptPreview').filter({hasText:'Give up now'}).waitFor();
  const preview=await page.locator('.promptPreview').textContent();
+ assert.match(preview,/form은 focus가 포함된/);
+ assert.doesNotMatch(preview,/구동사와 전치사 결합/);
  assert.doesNotMatch(preview,/private|Stay here/);
  await click('#previewPrompt summary');
  assert.equal(await page.evaluate(()=>requests.length),0);assert.equal(traffic.length,0);

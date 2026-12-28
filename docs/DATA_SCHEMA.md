@@ -16,9 +16,9 @@
 
 ## 프롬프트 프리셋
 
-`extensionSettings.galpi2.prompts`에는 선택 번호 `active`와 사용자 프리셋 배열 `items`를 둔다. 0은 내장 기본이고 1부터 사용자 프리셋이다. 기존 설정에 이 값이 없으면 갈피 기본을 쓴다. 언어별 추가 지시문은 `langs[언어].prompt`에 유지한다.
+`extensionSettings.galpi2.prompts`에는 선택 번호 `active`와 사용자 프리셋 배열 `items`를 둔다. 0은 현재판, -1은 기존판, 1부터는 사용자 프리셋이다. 설정이 없으면 현재판을 쓴다. 언어별 추가 지시문은 `langs[언어].prompt`에 유지한다.
 
-프리셋 JSON 형식은 `galpi-prompt-v1`이다. 이름과 수정한 항목의 `text`, 기본값 개정 번호 `revision`을 담은 `edits`만 내보낸다. 수정하지 않은 항목에는 설치된 버전의 기본값을 사용한다. 단어장 백업에는 프리셋이 들어가지 않는다.
+현재판 기반 프리셋의 JSON 형식은 `galpi-prompt-v1`이다. 기존판을 복제한 경우에만 `base: "original"`을 추가하고 `galpi-prompt-v2`로 내보낸다. 두 형식 모두 이름과 수정한 항목의 `text`, 기본값 개정 번호 `revision`을 담은 `edits`를 보관한다. 수정하지 않은 항목은 각 원본의 기본값을 따른다. 단어장 백업에는 프리셋이 들어가지 않는다.
 
 ## 백업 한 건의 예시
 

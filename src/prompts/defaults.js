@@ -44,8 +44,24 @@ export const sections = {
     }
 };
 
-export function guidance(lang, fields, edits = {}) {
-    return Object.entries(sections)
+// The original prompt placed these instructions inside specific output fields.
+// Empty sections had no standalone instruction in that version.
+const originalText = {
+    translation:'실제 예문 전체의 자연스러운 한국어 번역',
+    extraction:'숙어·구동사·관용구·일본어 활용·중국어 이합사를 인식하고, 따로 의미 없는 조각은 독립 추천하지 않는다.',
+    meaning:'그 뜻을 사전식으로 짧게 쓴다.',
+    nuance:'한국어 뜻이 비슷한 다른 표현과 교체했을 때 사라지는 의미·어감·용법을 구체적으로 비교. 번역 반복이나 인물의 심리 추측 금지'
+};
+const originalSections = Object.fromEntries(Object.entries(sections).map(([id,section]) =>
+    [id,{...section,revision:1,text:originalText[id] ?? ''}]));
+
+export function sectionsFor(base) {
+    return base==='original' ? originalSections : sections;
+}
+
+export function guidance(lang, fields, edits = {}, base) {
+    return Object.entries(sectionsFor(base))
+        .filter(([id]) => base!=='original' || !Object.hasOwn(originalText,id))
         .filter(([id,section]) => (!Object.hasOwn(languages,id) || id === lang)
             && (!section.fields || section.fields.some(field => fields.includes(field))))
         .map(([id,section]) => edits[id]?.text ?? section.text);

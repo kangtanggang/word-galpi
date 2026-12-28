@@ -2,7 +2,7 @@ import { languages, modes, ranges, detect } from '../domain/language.js';
 import { key } from '../domain/text.js';
 import { esc, options, input, marked } from '../ui/view.js';
 import { analyze, promptPreview } from './model.js';
-import { presetAt, presetNames } from '../prompts/presets.js';
+import { presetAt, presetOptions } from '../prompts/presets.js';
 import { profiles } from './profiles.js';
 import { results } from './results.js';
 
@@ -20,7 +20,7 @@ export function lookup(a){
        <label>연결 프로필<select id="profile"><option value="">프로필 선택</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),profile)}</select></label></div>
        <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
        <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
-       ${cfg.prompts?.items.length?`<label>이번 분석 프리셋<select id="lookupPreset">${options(presetNames(cfg.prompts),cfg.prompts.active)}</select></label>`:''}
+       <label>이번 분석 프리셋<select id="lookupPreset">${presetOptions(cfg.prompts)}</select></label>
        <p class="hint" id="summary"></p>
        <details id="previewText"><summary>전송할 원문 확인 및 수정</summary>
        ${input('focus','선택 표현',term)}${input('scope','분석 대상','',true)}${input('text','참고 문맥','',true)}
@@ -52,7 +52,7 @@ export function lookup(a){
         const val=id=>$('#'+id).value.trim();
         const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:val('scope'),context:val('text'),limit:cfg.limit,source};
         const preset=presetAt(cfg.prompts,$('#lookupPreset')?.value);
-        return {req,opts:{...cfg.langs[req.lang],edits:preset.edits}};
+        return {req,opts:{...cfg.langs[req.lang],base:preset.base,edits:preset.edits}};
     }
     function preview(){
         if(!$('#previewPrompt')?.open)return;

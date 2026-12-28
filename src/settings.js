@@ -7,8 +7,12 @@ export function showSettings(a){
     const {$,cfg,show,guard,persist,status}=a;
     const ps=profiles(a.context());
     const draft=structuredClone(cfg.langs);
+    let editor;
     let current='en';
-    show(`<h2>사용 설정</h2>
+    show(`<nav aria-label="설정 메뉴">
+        <button id="generalTab" class="active" aria-pressed="true">사용 설정</button>
+        <button id="promptTab" aria-pressed="false">프롬프트</button></nav>
+        <section id="generalPanel">
         ${check('enabled','채팅에서 선택한 글에 갈피 버튼 표시',cfg.enabled)}
         <label>기본 연결 프로필<select id="profile"><option value="">현재 선택된 프로필</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),cfg.profile)}</select></label>
         <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
@@ -24,7 +28,28 @@ export function showSettings(a){
         <div class="tagrow">${Object.entries(kinds).map(([k,v])=>check('card'+k,v,cfg.types.includes(k))).join('')}</div>
         ${check('typing','답 직접 입력란 표시',cfg.typing)}
         <p class="hint">기존 카드는 유지돼요. 직접 입력한 답은 원문과 비교해 스스로 평가하세요.</p></details>
+        </section>
+        <section id="promptPanel" hidden></section>
         <div class="actions sticky"><button class="primary" id="apply">설정 저장</button></div>`,'settings');
+    function switchTab(prompts){
+        $('#generalPanel').hidden=prompts;
+        $('#promptPanel').hidden=!prompts;
+        for(const [id,active] of [['#generalTab',!prompts],['#promptTab',prompts]]){
+            $(id).classList.toggle('active',active);
+            $(id).setAttribute('aria-pressed',String(active));
+        }
+    }
+    $('#generalTab').onclick=()=>switchTab(false);
+    $('#promptTab').onclick=guard(async()=>{
+        read();
+        if(!editor){
+            const { promptEditor }=await import('./prompts/editor.js');
+            if(!a.dialog.open)return;
+            editor=promptEditor(a,draft,current);
+        }
+        switchTab(true);
+        editor.preview();
+    });
     function limitRange(){
         const min=Math.max(0,+$('#mode').value-1);
         for(const item of $('#range').options)item.disabled=+item.value<min;
@@ -42,7 +67,7 @@ export function showSettings(a){
           <input aria-label="${label} 저장" type="checkbox" id="save-${k}" ${l.save.includes(k)?'checked':''}></div>`).join('')}
           <div id="exams"><div class="tagrow">${exams[current].map((name,i)=>check('exam'+i,name,l.exams.includes(name))).join('')}</div>
           <p class="hint">AI가 시험 관련성을 추정해요. 실제 출제 빈도와 다를 수 있어요.</p></div>
-          ${input('instructions','추가 분석 지시 · 한국어 설명 고정',l.prompt,true)}`;
+          ${input('instructions','추가 분석 지시 · 모든 프리셋에 공통 적용',l.prompt,true)}`;
         for(const k of Object.keys(fieldsFor(current))){
             const ask=$('#ask-'+k),save=$('#save-'+k);
             ask.onchange=()=>{
@@ -66,6 +91,7 @@ export function showSettings(a){
         const limit=Number($('#limit').value);
         if(!$('#limit').value||!Number.isSafeInteger(limit)||limit<0)throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
         if($('#auto').checked&&$('#study').checked&&!types.length)throw Error('자동 생성할 카드 유형을 하나 이상 고르세요.');
+        if(editor)cfg.prompts=editor.value();
         Object.assign(cfg,{langs:draft,limit,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types});
         for(const id of ['enabled','study','auto','typing'])cfg[id]=$('#'+id).checked;
         persist();

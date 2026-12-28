@@ -1,7 +1,8 @@
 import { languages, modes, ranges, detect } from '../domain/language.js';
 import { key } from '../domain/text.js';
 import { esc, options, input, marked } from '../ui/view.js';
-import { analyze } from './model.js';
+import { analyze, promptPreview } from './model.js';
+import { presetAt, presetNames } from '../prompts/presets.js';
 import { profiles } from './profiles.js';
 import { results } from './results.js';
 
@@ -19,10 +20,14 @@ export function lookup(a){
        <label>연결 프로필<select id="profile"><option value="">프로필 선택</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),profile)}</select></label></div>
        <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
        <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
+       ${cfg.prompts?.items.length?`<label>이번 분석 프리셋<select id="lookupPreset">${options(presetNames(cfg.prompts),cfg.prompts.active)}</select></label>`:''}
        <p class="hint" id="summary"></p>
        <details id="previewText"><summary>전송할 원문 확인 및 수정</summary>
        ${input('focus','선택 표현',term)}${input('scope','분석 대상','',true)}${input('text','참고 문맥','',true)}
        <p class="hint">범위를 바꾸면 해당 원문을 다시 불러와요.</p></details>
+       <details id="previewPrompt"><summary>최종 프롬프트 미리보기</summary>
+       <p class="hint">갈피가 연결 프로필에 넘길 내용이에요. 프로필 자체의 추가 지시는 제외돼요.</p>
+       <pre class="promptPreview"></pre></details>
        <p class="hint">${demo?'체험용 예시만 사용해요. 외부 전송이 없어요.':'분석할 때 위 원문과 언어별 분석 지시를 선택한 프로필로 보내요. 모델 사용료가 들 수 있어요.'}</p>
        <div class="actions"><button id="cancel">취소</button><button class="primary" id="analyze">${demo?'예시 분석':'분석하기'}</button></div>`);
     function summary(){
@@ -43,13 +48,25 @@ export function lookup(a){
     $('#lang').onchange=summary;
     $('#focus').oninput=()=>{if(!+$('#mode').value)$('#scope').value=$('#focus').value;};
     $('#cancel').onclick=()=>a.dialog.close();
-    $('#analyze').onclick=guard(async()=>{
+    function request(){
         const val=id=>$('#'+id).value.trim();
         const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:val('scope'),context:val('text'),limit:cfg.limit,source};
+        const preset=presetAt(cfg.prompts,$('#lookupPreset')?.value);
+        return {req,opts:{...cfg.langs[req.lang],edits:preset.edits}};
+    }
+    function preview(){
+        if(!$('#previewPrompt')?.open)return;
+        const {req,opts}=request();
+        $('.promptPreview').textContent=promptPreview(req,opts);
+    }
+    $('#previewPrompt').ontoggle=preview;
+    $('main').oninput=preview;
+    $('main').onchange=preview;
+    $('#analyze').onclick=guard(async()=>{
+        const {req,opts}=request();
         if(!req.focus||!key(req.scope).includes(key(req.focus))||!key(req.context).includes(key(req.scope)))
             throw Error('참고 문맥 안에 분석 대상과 선택 표현이 모두 있어야 해요.');
         if(!req.profile)throw Error('연결 프로필을 선택하세요. 목록이 비어 있다면 연결 관리자에서 지원되는 프로필을 저장해 주세요.');
-        const opts=cfg.langs[req.lang];
         status('선택한 표현을 분석하고 있어요…');
         const rows=await analyze(context(),req,opts,signal);
         if(signal.aborted)return;

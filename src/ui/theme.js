@@ -142,4 +142,13 @@ button.tag{border:1px solid var(--line);margin:0}
  .result{padding-left:26px}.result .excerpt{margin-left:-26px}
 }
 @media(max-width:355px){time{display:none}}
+.promptPreview{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;max-height:36dvh;overflow:auto;padding:12px;background:var(--wash);font-family:inherit;font-size:13px;line-height:1.6}
+#promptPanel .bar button{min-height:36px}
+#promptPanel .bar{gap:4px}
+#promptPanel .promptBlock{border-bottom:1px solid var(--line);margin:0}
+.promptBlock summary{padding:11px 0;color:var(--ink);font-weight:bold}
+.promptBlock textarea{border:1px solid var(--line);padding:9px;line-height:1.55}
+.promptBlock textarea:read-only{font-size:15px;background:var(--wash)}
+#promptPanel nav button{flex:1;padding-inline:4px}
+#promptPanel .promptFooter{min-height:37px}
 `;

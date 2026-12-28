@@ -8,6 +8,7 @@
 | `src/app.js` | 창 열기와 닫기, 화면 전환, 작업 중복 방지, 설정과 저장소 연결 |
 | `src/domain/` | 언어와 기본값(language), 표제어 정규화와 태그(text), 단어·뜻·예문 검증과 추가(words), 카드 생성과 복습 계산(cards) |
 | `src/analysis/` | 분석 확인창(lookup), 프로필 목록(profiles), 프롬프트·모델 호출·응답 검사(model), 분석 결과와 선택 저장(results) |
+| `src/prompts/` | 편집 가능한 지침과 개정 번호(defaults), 프리셋 복제와 파일 변환(presets), 설정 탭 편집기(editor) |
 | `src/storage/` | 색인과 묶음의 읽기·쓰기 및 충돌 검사(notebook), 실리태번 파일 API와 압축 처리(server-files) |
 | `src/library/` | 목록과 검색·필터(list), 한 단어 편집(edit), 태그와 카드 일괄 편집(bulk) |
 | `src/transfer/` | 백업 변환과 Anki TSV 생성(formats), 파일 선택과 다운로드 화면(screen) |
@@ -15,6 +16,8 @@
 | `src/settings.js`, `src/review.js` | 언어별 설정 화면, 복습 진행과 자가 평가 |
 
 새 분석 필드는 `src/domain/language.js`의 필드 정의와 `src/analysis/model.js`의 응답 규칙을 함께 변경합니다. 예문에만 귀속될 값은 examples, 의미별 정보는 senses, 공통 태그는 표제어에 둡니다. 변경 후 galpi-v1·galpi-v2 백업 호환과 선택 저장 동작을 검사합니다. 추후 음성 파일은 예문 ID를 통해 별도 저장소와 연결할 수 있습니다.
+
+기본 지침의 내용을 수정할 때 해당 항목의 `revision`을 올립니다. 출력 구조와 필수 규칙은 `src/analysis/model.js`에서 관리합니다. 두 미리보기와 실제 호출은 동일한 `buildPrompt`를 사용합니다.
 
 ## 저장 시 동작
 

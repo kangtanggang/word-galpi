@@ -7,6 +7,8 @@ import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
 import { restore, tsv } from '../src/transfer/formats.js';
+import { sections } from '../src/prompts/defaults.js';
+import { builtIn, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
 const row={lang:'en',source:'Kim',term:'give up',form:'gave up',pos:'구동사',meaning:'포기하다',level:'A2',exam:['TOEIC','다른 시험'],sentence:'I gave up today.',translation:'오늘 포기했다.',nuance:'그만두다',synonyms:'quit'};
 const req={lang:'en',focus:'up',profile:'demo',context:row.sentence,scope:row.sentence,mode:1,limit:2,source:'Kim'};
 function word(i=0){
@@ -21,6 +23,46 @@ function mock(){
 }
 test('language detection',()=>{
     assert.equal(detect('今日はいい天気'),'ja');assert.equal(detect('天氣很好'),'zh');assert.equal(detect('go home'),'en');
+});
+test('prompt sections follow the selected language and requested fields, independently of the profile',()=>{
+    const preset={edits:{}};
+    for(const id of ['role','translation','nuance','details','tags','en','ja','zh'])updateSection(preset,id,'custom-'+id);
+    const opts={...prefs().langs.en,edits:preset.edits,prompt:'prior user instruction',analyze:['nuance']};
+    const messages=buildPrompt(req,opts);
+    assert.deepEqual(buildPrompt({...req,profile:'another'},opts),messages);
+    const text=messages[0].content;
+    for(const id of ['role','nuance','en'])assert.ok(text.includes('custom-'+id));
+    assert.doesNotMatch(text,/custom-(ja|zh|translation|details|tags)/);
+    assert.match(text,/prior user instruction/);
+    assert.match(text,/focus.*primary=true/);
+    const shape=JSON.parse(text.split('출력 구조 ').at(-1)).items[0];
+    assert.deepEqual(Object.keys(shape),['primary','term','form','pos','meaning','sentence','nuance']);
+    assert.equal(JSON.parse(messages[1].content).focus,'up');
+    for(const lang of ['ja','zh']){
+        const system=buildPrompt({...req,lang},{...opts,analyze:['translation','usage','pairs']})[0].content;
+        for(const id of [lang,'translation','tags','details'])assert.ok(system.includes('custom-'+id));
+        assert.doesNotMatch(system,/custom-(en|nuance)/);
+    }
+});
+test('preset copies, defaults, duplicate imports and isolated export',()=>{
+    const book={active:0,items:[]};
+    assert.equal(presetAt(book),builtIn);
+    addPreset(book,builtIn,'개인');
+    const item=presetAt(book);
+    updateSection(item,'translation','원문을 살려 줘.');
+    const raw=exportPreset({...item,profile:'secret',context:'private'});
+    assert.doesNotMatch(raw,/secret|private/);
+    importPreset(book,raw);
+    assert.equal(presetAt(book).name,'개인 2');
+    updateSection(presetAt(book),'translation',sections.translation.text);
+    assert.deepEqual(presetAt(book).edits,{});
+    assert.equal(item.edits.translation.text,'원문을 살려 줘.');
+    assert.deepEqual(validateBook(book),book);
+    assert.throws(()=>updateSection(builtIn,'role','change'));
+    for(const bad of ['{}','bad',raw.replace('translation','__proto__'),raw.replace('translation','output'),raw.replace('원문을 살려 줘.','x'.repeat(4001))]){
+        assert.throws(()=>importPreset(book,bad));
+    }
+    assert.equal(book.items.length,2);
 });
 test('only enabled fields, main expression ignores level, exams from selected set only',()=>{
     const opts=prefs().langs.en;

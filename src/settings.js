@@ -6,6 +6,7 @@ import { esc, options, choices, check, input } from './ui/view.js';
 export function showSettings(a){
     const {$,cfg,show,guard,persist,status}=a;
     const ps=profiles(a.context());
+    const missingProfile=cfg.profile && !ps.some(p=>p.id===cfg.profile);
     const draft=structuredClone(cfg.langs);
     let editor;
     let current='en';
@@ -14,7 +15,7 @@ export function showSettings(a){
         <button id="promptTab" aria-pressed="false">프롬프트</button></nav>
         <section id="generalPanel">
         ${check('enabled','채팅에서 선택한 글에 갈피 버튼 표시',cfg.enabled)}
-        <label>기본 연결 프로필<select id="profile"><option value="">현재 선택된 프로필</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),cfg.profile)}</select></label>
+        <label>기본 연결 프로필<select id="profile"><option value="">현재 선택된 프로필</option>${missingProfile?`<option selected value="${esc(cfg.profile)}">이 기기에 없는 프로필</option>`:''}${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),cfg.profile)}</select></label>
         <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
         <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
         <label>추가 추천 개수 · 0은 제한 없음<input type="number" min="0" step="1" id="limit" value="${esc(cfg.limit)}"></label>
@@ -91,10 +92,11 @@ export function showSettings(a){
         const limit=Number($('#limit').value);
         if(!$('#limit').value||!Number.isSafeInteger(limit)||limit<0)throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
         if($('#auto').checked&&$('#study').checked&&!types.length)throw Error('자동 생성할 카드 유형을 하나 이상 고르세요.');
-        if(editor)cfg.prompts=editor.value();
-        Object.assign(cfg,{langs:draft,limit,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types});
-        for(const id of ['enabled','study','auto','typing'])cfg[id]=$('#'+id).checked;
-        persist();
+        const next={...cfg,langs:draft,limit,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types};
+        if(editor)next.prompts=editor.value();
+        for(const id of ['enabled','study','auto','typing'])next[id]=$('#'+id).checked;
+        status('설정을 저장하고 있어요…');
+        await persist(next);
         if(a.selection)await a.lookup();
         else await a.library();
         status('설정을 저장했어요.');

@@ -6,17 +6,18 @@
 
 | 구분 | 위치와 역할 |
 |---|---|
-| 환경설정 | `extensionSettings.galpi2`에 토글, 프로필 ID, 범위, 언어별 설정, 복습 기본값과 사용자 태그 표시 설정 |
-| 이전 설정 | `extensionSettings.galpiNotebook.cards`에서 시제품 카드를 읽는다. 사용자 확인 없이 이전 목록을 비우지 않는다. |
+| 환경설정 | `user/files/Galpi_settings.json`의 `settings`에 토글, 프로필 ID, 범위, 언어별 설정, 복습 기본값과 사용자 태그 표시 설정을 둔다. 형식은 `galpi-settings-v1`이다. |
+| 프리셋 | `user/files/Galpi_prompts.json`의 `active`와 `items`에 선택 번호와 사용자 편집 내용을 둔다. 형식은 `galpi-prompts-v1`이다. |
+| 이전 설정 | 기존 `extensionSettings.galpi2`와 시제품의 `extensionSettings.galpiNotebook`은 이전용으로만 읽는다. |
 | 색인 | 계정별 `user/files/Galpi_v2_index.txt`에 version, rev, pages 저장 |
 | 묶음 | 각 페이지의 name과 keys가 파일과 정규화된 표제어 목록을 나타낸다. 한 파일에 최대 128개 표제어를 저장한다. |
 | 사용자 백업 | `format` 값이 `galpi-v2`인 객체의 words 배열. 연결 프로필이나 API 키를 넣지 않는다. |
 
-큰 파일은 지원 브라우저에서 gzip으로 압축한다. 형식은 선두 바이트로 확인한다. 업로드에 사용하는 Base64 인코딩은 비밀 보관 수단이 아니다. [파일 저장 과정](DEVELOPMENT.md)을 참고한다.
+설정과 프리셋은 압축하지 않는 UTF-8 JSON이다. 단어장 색인과 어휘 묶음은 크기가 크면 지원 브라우저에서 gzip으로 압축한다. 형식은 선두 바이트로 확인한다. 업로드에 사용하는 Base64 인코딩은 비밀 보관 수단이 아니다. [파일 저장 과정](DEVELOPMENT.md)을 참고한다.
 
 ## 프롬프트 프리셋
 
-`extensionSettings.galpi2.prompts`에는 선택 번호 `active`와 사용자 프리셋 배열 `items`를 둔다. 0은 현재판, -1은 기존판, 1부터는 사용자 프리셋이다. 설정이 없으면 현재판을 쓴다. 언어별 추가 지시문은 `langs[언어].prompt`에 유지한다.
+`Galpi_prompts.json`에서 0은 현재판, -1은 기존판, 1부터는 사용자 프리셋이다. 설정이 없으면 현재판을 쓴다. 언어별 추가 지시문은 `Galpi_settings.json`의 `settings.langs[언어].prompt`에 둔다.
 
 현재판 기반 프리셋의 JSON 형식은 `galpi-prompt-v1`이다. 기존판을 복제한 경우에만 `base: "original"`을 추가하고 `galpi-prompt-v2`로 내보낸다. 두 형식 모두 이름과 수정한 항목의 `text`, 기본값 개정 번호 `revision`을 담은 `edits`를 보관한다. 수정하지 않은 항목은 각 원본의 기본값을 따른다. 단어장 백업에는 프리셋이 들어가지 않는다.
 

@@ -81,9 +81,9 @@ export function manage(a,words,names){
                 }
                 await a.db.commit(changed);
             }
-            cfg.custom=(cfg.custom||[]).filter(o=>o.name!==old&&o.name!==name);
-            if(name)cfg.custom.push({name,pin:$('#pin').checked,color:$('#color').value});
-            a.persist();await a.library();
+            const custom=(cfg.custom||[]).filter(o=>o.name!==old&&o.name!==name);
+            if(name)custom.push({name,pin:$('#pin').checked,color:$('#color').value});
+            await a.persist({...cfg,custom});await a.library();
         },true);
     }
     $('#apply').onclick=action(false);$('#deleteTag').onclick=action(true);

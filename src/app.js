@@ -1,9 +1,10 @@
-import { prefs } from './domain/language.js';
+import { openPreferences } from './preferences.js';
 import { notebook } from './storage/notebook.js';
-import { serverFiles } from './storage/server-files.js';
 import { theme } from './ui/theme.js';
 
-export function openNotebook({ui,context,selection,sync}) {
+export async function openNotebook({ui,context,selection,sync,files}) {
+    const {cfg,save,migrationError}=await openPreferences(files,context().extensionSettings);
+    sync(cfg.enabled);
     const $=s=>ui.querySelector(s);
     const all=s=>[...ui.querySelectorAll(s)];
     if(!$('#sheetStyle')){
@@ -17,14 +18,11 @@ export function openNotebook({ui,context,selection,sync}) {
     dialog.setAttribute('aria-label','갈피 단어장');
     ui.append(dialog);
     const demo=!!globalThis.GALPI_OFFLINE_DEMO;
-    const db=notebook(demo?globalThis.GALPI_OFFLINE_DEMO.files:serverFiles(context));
-    const current=context().extensionSettings;
-    const cfg=prefs(current.galpi2??{enabled:current.galpiNotebook?.enabled!==false});
+    const db=notebook(files);
     const controller=new AbortController();
-    function persist(){
-        context().extensionSettings.galpi2=structuredClone(cfg);
-        context().saveSettingsDebounced();
-        sync();
+    async function persist(next){
+        await save(next);
+        sync(cfg.enabled);
     }
     let busy=false, saving=false;
     function status(msg,bad=false){
@@ -40,6 +38,8 @@ export function openNotebook({ui,context,selection,sync}) {
             busy=true;saving=write;
             const btn=ev?.currentTarget;
             const form=$('main');
+            const navigation=all('#settings,#library');
+            navigation.forEach(button=>button.disabled=true);
             if(btn)btn.disabled=true;
             form.inert=true;
             dialog.setAttribute('aria-busy','true');
@@ -47,6 +47,7 @@ export function openNotebook({ui,context,selection,sync}) {
             catch(e){if(dialog.open)status(e.message||'작업 중 문제가 생겼어요.',true);}
             finally {
                 busy=saving=false;
+                navigation.forEach(button=>button.disabled=false);
                 if(btn)btn.disabled=false;
                 form.inert=false;
                 dialog.removeAttribute('aria-busy');
@@ -85,5 +86,8 @@ export function openNotebook({ui,context,selection,sync}) {
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.showModal();
     show('<p class="box">단어장을 열고 있어요…</p>');
-    guard(selection?openSelection:library)();
+    if(migrationError){
+        await guard(settings)();
+        status(migrationError+' 이 창에서 설정 저장을 다시 눌러 주세요.',true);
+    }else guard(selection?openSelection:library)();
 }

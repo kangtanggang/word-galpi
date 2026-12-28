@@ -131,6 +131,8 @@ try{
  const {runtimeFiles}=await import('../tools/modules.mjs');
  const allowed=new Set(runtimeFiles(manifest.js));
  const files=new Map(),assets=[],traffic=[];
+ const generalPath='/user/files/Galpi_settings.json',promptsPath='/user/files/Galpi_prompts.json';
+ const notebookReads=()=>traffic.filter(path=>path.startsWith('/user/files/Galpi_v2_')).length;
  let interrupt=true;
  await page.route('**/*',route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
@@ -140,7 +142,7 @@ try{
     }
     if(path.startsWith('/user/files/')){
         traffic.push(path);
-        if(interrupt){interrupt=false;return route.fulfill({status:503});}
+        if(interrupt&&path.endsWith('Galpi_v2_index.txt')){interrupt=false;return route.fulfill({status:503});}
         return files.has(path)?route.fulfill({body:files.get(path)}):route.fulfill({status:404});
     }
     if(path.startsWith('/api/files/')){
@@ -161,12 +163,16 @@ try{
     window.requests=[];
     window.ctx={chat:[{name:'Test'}],extensionSettings:{connectionManager:{selectedProfile:'chat',profiles:[{id:'chat',name:'Chat'},{id:'lang',name:'Language'}]}},saveSettingsDebounced(){window.saved=true},getRequestHeaders(){return {'Content-Type':'application/json'}},
     ConnectionManagerRequestService:{sendRequest:async (id,messages)=>{window.requests.push({id,messages});return {content:window.requests.length===1?'invalid':JSON.stringify({items:[{primary:true,term:'give up',form:'Give up',pos:'구동사',meaning:'포기하다',sentence:'Give up now.',nuance:'오래'.repeat(900)}]})}}}};
+    ctx.extensionSettings.galpi2={enabled:true,profile:'lang',langs:{en:{level:'B2'}},prompts:{active:0,items:[{name:'테스트',edits:{en:{text:'가'.repeat(3000),revision:1}}}]}};
     window.SillyTavern={getContext:()=>window.ctx};
     </script><script type="module" src="${prefix+manifest.js}"></script>`});
  });
  await page.goto('https://galpi.test/');
  const click=s=>page.locator(s).click();
- assert.deepEqual(assets.sort(),['index.js','src/selection.js']);
+ await page.waitForFunction(()=>document.querySelector('#galpi-toggle')?.checked);
+ assert.deepEqual(assets.sort(),['index.js','src/selection.js','src/storage/server-files.js']);
+ assert.equal(files.size,0);
+ assert.ok(!traffic.includes(promptsPath));
  await page.locator('em').dblclick();
  await click('.chip');await page.locator('#range').selectOption('0');
  await page.locator('#mode').selectOption('1');
@@ -176,7 +182,9 @@ try{
  await page.locator('#mode').selectOption('0');
  await page.locator('#range').selectOption('0');
  await page.locator('#profile').selectOption('lang');
- assert.equal(await page.locator('#lookupPreset option').count(),2);
+ assert.equal(await page.locator('#lookupPreset option').count(),3);
+ assert.equal(JSON.parse(files.get(generalPath)).settings.langs.en.level,'B2');
+ assert.equal(JSON.parse(files.get(promptsPath)).items[0].edits.en.text.length,3000);
  assert.equal(await page.locator('#lookupPreset').inputValue(),'0');
  await page.locator('#lookupPreset').selectOption('-1');
  await click('#previewPrompt summary');
@@ -186,7 +194,7 @@ try{
  assert.doesNotMatch(preview,/구동사와 전치사 결합/);
  assert.doesNotMatch(preview,/private|Stay here/);
  await click('#previewPrompt summary');
- assert.equal(await page.evaluate(()=>requests.length),0);assert.equal(traffic.length,0);
+ assert.equal(await page.evaluate(()=>requests.length),0);assert.equal(notebookReads(),0);
  await click('#analyze');await page.locator('.status.error').waitFor();
  await click('#analyze');await click('#retryFile');await page.locator('#save').waitFor();
  const reqs=await page.evaluate(()=>requests);
@@ -194,7 +202,7 @@ try{
  assert.equal(reqs.length,2);assert.equal(reqs[1].id,'lang');
  assert.doesNotMatch(JSON.stringify(reqs),/private|Stay here/);
  await click('#save');await click('#read');
- assert.equal(files.size,2);
+ assert.equal(files.size,4);
  assert.equal([...files.values()].filter(x=>x[0]===31).length,1);
  assert.ok(assets.includes('src/analysis/model.js'));
  assert.ok(!assets.includes('src/library/list.js'));
@@ -215,20 +223,41 @@ try{
  assert.equal(await page.locator('.item').count(),30);
  await page.locator('#search').fill('test4999');await page.locator('#matches').getByText('1개 표현',{exact:true}).waitFor();
  console.log('5000 legacy import, paged rendering and search passed',Date.now()-before,'ms, including mock network');
- const start=traffic.length;
+ const start=notebookReads();
  await click('#close');await page.locator('em').dblclick();await click('.chip');await click('#analyze');
  // Reloading the mock page resets its deliberate first-request failure.
  await page.locator('.status.error').waitFor();
  await click('#analyze');
  await page.locator('#dest0').waitFor();
- assert.equal(traffic.length-start,2);
+ assert.equal(notebookReads()-start,2);
  await click('#close');await click('#extensionsMenu .galpi-open');
  await page.locator('#matches').getByText('5001개 표현').waitFor();
  assert.equal(await page.locator('.item').count(),30);
- await click('#settings');await click('#enabled');await click('#apply');await click('#close');
- assert.equal(await page.evaluate(()=>ctx.extensionSettings.galpi2.enabled),false);
+ await click('#settings');await click('#enabled');await page.locator('#level').selectOption('C1');
+ await click('#apply');await page.locator('#matches').waitFor();await click('#close');
+ assert.equal(JSON.parse(files.get(generalPath)).settings.enabled,false);
+ assert.equal(await page.evaluate(()=>ctx.extensionSettings.galpi2.enabled),true);
+ assert.equal(await page.evaluate(()=>window.saved),undefined);
+ // A different server starts with an older host configuration but the synced files.
+ await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('#matches').waitFor();await click('#settings');
+ assert.equal(await page.locator('#level').inputValue(),'C1');
+ assert.equal(await page.locator('#enabled').isChecked(),false);
+ await click('#close');
+ const synced=JSON.parse(files.get(generalPath));
+ synced.settings.langs.en.level='A2';
+ synced.settings.profile='missing-on-this-device';
+ files.set(generalPath,Buffer.from(JSON.stringify(synced)));
+ await click('#extensionsMenu .galpi-open');await page.locator('#matches').waitFor();await click('#settings');
+ assert.equal(await page.locator('#level').inputValue(),'A2');
+ assert.equal(await page.locator('#profile').inputValue(),'missing-on-this-device');
+ await click('#apply');await page.locator('#matches').waitFor();await click('#close');
+ await click('#galpi-toggle');
+ await page.waitForFunction(()=>!document.querySelector('#galpi-toggle').disabled);
+ assert.equal(JSON.parse(files.get(generalPath)).settings.enabled,true);
+ assert.equal(JSON.parse(files.get(generalPath)).settings.profile,'missing-on-this-device');
+ assert.equal(await page.evaluate(()=>window.saved),undefined);
  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(ctx.extensionSettings)),/give up/);
  assert.deepEqual(errors,[]);
- console.log('Mock ST passed, initially two modules, no chat-time file requests, profile/error handling, gzip file roundtrip, lazy review passed');
+ console.log('Mock ST passed: independent JSON preferences, migration, reload and toggles, no host writes, no idle notebook reads, gzip vocabulary roundtrip');
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

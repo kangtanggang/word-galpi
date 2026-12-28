@@ -33,7 +33,7 @@ function graph(includeLazy){
 test('manifest, module paths, cycles and lazy startup',async()=>{
     assert.match(manifest.version,/^\d+\.\d+\.\d+$/);
     assert.deepEqual(readdirSync(root).filter(name=>name.endsWith('.js')),[manifest.js]);
-    assert.deepEqual(graph(false),[manifest.js,'src/selection.js']);
+    assert.deepEqual(graph(false),[manifest.js,'src/selection.js','src/storage/server-files.js']);
     assert.deepEqual(graph(true),files);
     // The entry mounts the launcher. All other modules must import without a DOM or server.
     execFileSync(process.execPath,['--check',manifest.js],{cwd:root});

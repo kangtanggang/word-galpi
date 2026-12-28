@@ -1,11 +1,10 @@
-// Only the launcher and native text selection are active while reading.
+// At startup read only the display toggle. No notebook or prompt data is loaded.
 import { listen } from './src/selection.js';
+import { serverFiles, settingsFile, settingsData } from './src/storage/server-files.js';
 
 const context = () => SillyTavern.getContext();
-const enabled = () => {
-    const {galpi2,galpiNotebook}=context().extensionSettings;
-    return (galpi2?.enabled??galpiNotebook?.enabled)!==false;
-};
+const files=globalThis.GALPI_OFFLINE_DEMO?.files ?? serverFiles(context);
+let enabled=false;
 const host = document.createElement('div');
 host.id = 'galpi-notebook';
 document.body.append(host);
@@ -20,18 +19,46 @@ async function launch(selection) {
     opening = true;
     try {
         const { openNotebook } = await import('./src/app.js');
-        await openNotebook({ui,context,selection,sync});
+        await startup;
+        await openNotebook({ui,context,selection,sync,files});
     } catch (err) {
         console.error('Galpi',err);
-        alert('갈피를 열 수 없어요. 확장 파일을 확인하고 새로고침하세요.');
+        alert('갈피를 열 수 없어요. '+err.message);
     } finally {opening=false;}
 }
 const monitor = listen(ui,context,launch);
-function sync() {
-    monitor(enabled());
+function sync(value) {
+    enabled=value;
+    monitor(enabled);
     const toggle = document.querySelector('#galpi-toggle');
-    if (toggle) toggle.checked = enabled();
+    if (toggle) toggle.checked = enabled;
 }
+async function loadToggle(){
+    try{
+        const general=await files.read(settingsFile,true);
+        const {galpi2,galpiNotebook}=context().extensionSettings;
+        sync(general===null ? (galpi2?.enabled??galpiNotebook?.enabled)!==false : settingsData(general).enabled);
+    }catch(err){
+        console.warn('Galpi',err);
+        globalThis.toastr?.warning('갈피 설정을 읽지 못했어요. 단어장을 열어 다시 확인하세요.');
+    }
+}
+async function changeToggle(e){
+    const toggle=e.target;
+    const desired=toggle.checked;
+    toggle.disabled=true;
+    try {
+        await startup;
+        const {openPreferences}=await import('./src/preferences.js');
+        const session=await openPreferences(files,context().extensionSettings);
+        await session.save({...session.cfg,enabled:desired});
+        sync(desired);
+    }catch(err){
+        toggle.checked=enabled;
+        alert('갈피 선택 설정을 저장하지 못했어요. '+err.message);
+    }finally{toggle.disabled=false;}
+}
+const startup=loadToggle();
 function mount() {
     for (const id of ['extensionsMenu','extensions_settings2']) {
         const parent = document.getElementById(id);
@@ -48,15 +75,11 @@ function mount() {
             const label=document.createElement('label');
             label.className='checkbox_label';
             label.innerHTML='<input type="checkbox" id="galpi-toggle"> 갈피 · 채팅에서 선택 버튼 표시';
-            label.onchange=e=>{
-                (context().extensionSettings.galpi2??={}).enabled=e.target.checked;
-                context().saveSettingsDebounced();
-                sync();
-            };
+            label.onchange=changeToggle;
             parent.append(label);
         }
     }
-    sync();
+    sync(enabled);
 }
 mount();
 const ctx=context();

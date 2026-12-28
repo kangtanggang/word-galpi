@@ -5,6 +5,8 @@ import { wordKey } from '../src/domain/text.js';
 import { appendRow, makeWord, validateWord } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
+import { openPreferences } from '../src/preferences.js';
+import { settingsFile, promptsFile } from '../src/storage/server-files.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
 import { restore, tsv } from '../src/transfer/formats.js';
 import { sections } from '../src/prompts/defaults.js';
@@ -23,6 +25,85 @@ function mock(){
 }
 test('language detection',()=>{
     assert.equal(detect('今日はいい天気'),'ja');assert.equal(detect('天氣很好'),'zh');assert.equal(detect('go home'),'en');
+});
+test('preferences migrate once, preserving the old record and isolating prompt data',async()=>{
+    const io=mock();
+    const legacy={galpi2:{enabled:false,profile:'en-id',langs:{en:{level:'B2',prompt:'간결하게'}},
+        prompts:{active:1,items:[{name:'문학',base:'original',edits:{}}]},
+        custom:[{name:'나중에',pin:true,color:'#123456'}],unexpected:'ignored'},
+        galpiNotebook:{cards:['unrelated']},connectionManager:{profiles:['private']}};
+    const before=structuredClone(legacy);
+    const s=await openPreferences(io,legacy);
+    assert.deepEqual(legacy,before);
+    assert.deepEqual(io.writes,[promptsFile,settingsFile]);
+    assert.equal(s.cfg.langs.en.prompt,'간결하게');
+    assert.equal(s.cfg.enabled,false);
+    assert.equal(io.data.get(promptsFile).items[0].base,'original');
+    assert.doesNotMatch(JSON.stringify(io.data.get(settingsFile)),/문학|ignored|unrelated|private/);
+    io.writes.length=0;
+    await s.save(s.cfg);
+    assert.deepEqual(io.writes,[]);
+    await s.save({...s.cfg,limit:5});
+    assert.deepEqual(io.writes,[settingsFile]);
+    await s.save({...s.cfg,prompts:{...s.cfg.prompts,active:-1}});
+    assert.deepEqual(io.writes,[settingsFile,promptsFile]);
+    const reopened=await openPreferences(io,{galpi2:{enabled:true,profile:'stale'}});
+    assert.equal(reopened.cfg.profile,'en-id');
+    assert.equal(reopened.cfg.langs.en.level,'B2');
+    assert.equal(reopened.cfg.prompts.active,-1);
+    assert.equal(reopened.cfg.limit,5);
+    assert.deepEqual(reopened.cfg.custom,legacy.galpi2.custom);
+});
+test('empty setup, concurrent preferences, failed write and invalid JSON structure',async()=>{
+    const io=mock();
+    const a=await openPreferences(io),b=await openPreferences(io);
+    assert.deepEqual(io.writes,[]);
+    await a.save({...a.cfg,mode:1});
+    await assert.rejects(()=>b.save({...b.cfg,limit:2}),/다른 기기/);
+    const failed=await openPreferences({...io,write:async()=>{throw Error('offline');}});
+    await assert.rejects(()=>failed.save({...failed.cfg,mode:2}),/offline/);
+    assert.equal(failed.cfg.mode,1);
+    const writes=io.writes.length;
+    io.data.set(settingsFile,{bad:true});
+    await assert.rejects(()=>openPreferences(io,{galpi2:{enabled:false}}),/Galpi_settings/);
+    assert.equal(io.writes.length,writes);
+});
+test('settings errors are not treated as missing files and saved data is re-read',async()=>{
+    const io=mock();
+    await assert.rejects(()=>openPreferences({...io,read:async()=>{throw Error('503');}},{galpi2:{enabled:true}}),/503/);
+    assert.equal(io.writes.length,0);
+    const session=await openPreferences({...io,write:async()=>{}});
+    await assert.rejects(()=>session.save({...session.cfg,enabled:false}),/다른 기기/);
+    assert.equal(session.cfg.enabled,true);
+});
+test('a partial sync cannot trigger migration, and failed second writes can be retried',async()=>{
+    const io=mock();
+    let fail=true;
+    const session=await openPreferences({...io,write:async(name,value)=>{
+        if(fail && name===settingsFile)throw Error('offline');
+        await io.write(name,value);
+    }});
+    const next={...session.cfg,profile:'test-id'};
+    await assert.rejects(()=>session.save(next),/프리셋만/);
+    assert.equal(session.cfg.profile,'');
+    await assert.rejects(()=>openPreferences(io,{galpi2:{enabled:false}}),/Galpi_settings/);
+    assert.deepEqual(io.writes,[promptsFile]);
+    fail=false;
+    await session.save(next);
+    assert.equal((await openPreferences(io)).cfg.profile,'test-id');
+    io.data.delete(promptsFile);
+    await assert.rejects(()=>openPreferences(io),/Galpi_prompts/);
+    assert.deepEqual(io.writes,[promptsFile,settingsFile]);
+    io.data.clear();
+    fail=true;
+    const retry=await openPreferences({...io,write:async(name,value)=>{
+        if(fail && name===settingsFile)throw Error('offline');
+        await io.write(name,value);
+    }},{galpi2:{profile:'legacy-id'}});
+    assert.match(retry.migrationError,/프리셋만/);
+    fail=false;
+    await retry.save(retry.cfg);
+    assert.equal((await openPreferences(io)).cfg.profile,'legacy-id');
 });
 test('prompt sections follow the selected language and requested fields, independently of the profile',()=>{
     const preset={edits:{}};

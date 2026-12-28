@@ -4,8 +4,8 @@
 
 ## 실행 경로
 
-1. 채팅 대기 중에는 `index.js`와 `src/selection.js`만 불러온다. 선택 토글을 끄면 선택 이벤트 감지를 해제한다.
-2. 창을 열면 `src/app.js`가 Shadow DOM과 창 단위의 설정, 저장소, 취소 신호를 준비한다. 선택한 원문이 있으면 분석 확인창을, 없으면 단어장 목록을 불러온다.
+1. 시작할 때 `index.js`, `src/selection.js`, `src/storage/server-files.js`를 불러온다. 채팅 선택 토글을 위해 일반 설정 파일을 한 번 조회한다. 단어장과 프리셋은 열지 않는다. 선택 토글을 끄면 선택 이벤트 감지를 해제한다.
+2. 창을 열 때마다 `src/preferences.js`에서 전용 설정과 프리셋을 서버에서 다시 읽고 `src/app.js`가 Shadow DOM과 저장소, 취소 신호를 준비한다. 선택한 원문이 있으면 분석 확인창을, 없으면 단어장 목록을 불러온다.
 3. `src/analysis/lookup.js`는 분석 버튼을 눌렀을 때만 모델에 요청한다. `results.js`는 해당 표제어의 기존 뜻을 확인한다. 서버 파일을 읽지 못하면 분석 결과를 유지한 채 파일만 다시 읽는다.
 4. `src/storage/notebook.js`는 read, write, retire 함수를 제공하는 저장소를 받는다. 실제 서버에서는 `server-files.js`를, 체험판에서는 예시 저장소를 연결한다.
 5. `src/library/list.js`는 전체 목록을 30개씩 표시한다. 단어 편집·일괄 편집·복습·내보내기는 각각 해당 동작을 선택할 때 불러온다.

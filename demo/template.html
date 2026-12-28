@@ -79,7 +79,6 @@ let extensionSettings={};
 try{extensionSettings=JSON.parse(localStorage.getItem('galpi2-preview')||'{}');}catch{}
 extensionSettings.connectionManager={selectedProfile:'demo',profiles:[{name:'예시 응답',id:'demo'}]};
 const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[current][1]},{name:'Mira'}],
-    saveSettingsDebounced(){localStorage.setItem('galpi2-preview',JSON.stringify(extensionSettings));},
     ConnectionManagerRequestService:{async sendRequest(id,messages){
         const {focus,context}=JSON.parse(messages.at(-1).content);
         const sample=context.includes('breath')?['','Mira','She tried to catch her breath.','그녀는 숨을 고르려 했다.',[["catch one's breath",'catch her breath','관용구','숨을 고르다','','catch your breath는 호흡을 되찾는 순간을, breathe는 숨을 쉬는 동작을 가리켜요.','B1']]]:samples[current];

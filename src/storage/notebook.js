@@ -1,11 +1,11 @@
 import { wordKey, uid } from '../domain/text.js';
 import { validateWord } from '../domain/words.js';
+import { isPage } from './server-files.js';
 
 // The small directory maps normalized headwords to immutable pages. The last write
 // publishes the directory, so a failed page upload cannot corrupt the live version.
 export const indexFile='Galpi_v2_index.txt';
 const pageSize=128;
-export const isPage=name=>/^Galpi_v2_[0-9a-z]+-[0-9a-z]+-[0-9a-z]+\.txt$/.test(name);
 
 async function parallel(tasks) {
     let i=0;
@@ -17,7 +17,7 @@ export function notebook(files) {
     let index=null;
     const conflict='다른 창에서 단어장이 바뀌었어요. 단어장을 다시 열고 확인해 주세요.';
     async function directory(){
-        const obj=await files.read(indexFile);
+        const obj=await files.read(indexFile,true);
         if(obj===null)return {version:2,rev:'',pages:[]};
         if(obj.version!==2||typeof obj.rev!=='string'||!Array.isArray(obj.pages)
             ||!obj.pages.every(p=>isPage(p.name)&&Array.isArray(p.keys)))throw Error('지원하지 않는 갈피 저장 형식이에요.');

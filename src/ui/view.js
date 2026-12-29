@@ -17,15 +17,15 @@ export function marked(sentence,form){
     }
     return out+esc(sentence.slice(pos));
 }
-export function extras(lang,data){
+export function extras(lang,data,action=()=>''){
     const fields=fieldsFor(lang);
     return detailKeys(lang).map(id=>{
         const value=detailValue(lang,data,id);
-        return value?`<div class="fact"><b>${fields[id]}</b>${esc(value)}</div>`:'';
+        return value?`<div class="fact"><div class="bar"><b>${fields[id]}</b>${action(id)}</div>${esc(value)}</div>`:'';
     }).join('');
 }
-export function exampleHTML(ex){
-    return `<div class="excerpt"><div class="example">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
+export function exampleHTML(ex,action=()=>''){
+    return `<div class="excerpt"><div class="example">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${action('translation')}${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">${action('literal')}직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
 }
 export function tagPicker(a,selected=new Set()){
     const area=a.$('#userTags');

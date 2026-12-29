@@ -64,6 +64,9 @@ export function editDetail(lang,sense,id,text){
 export function makeWord(row) {
     return {id:uid(),term:row.term,lang:row.lang,star:false,added:Date.now(),tags:[],auto:[],senses:[]};
 }
+export function hasExample(sense,row){
+    return sense.examples.some(x=>key(x.sentence)===key(row.sentence)&&key(x.form)===key(row.form));
+}
 export function appendRow(w,row,destination,settings,keep,tags=[]) {
     let sense=w.senses.find(s=>s.id===destination);
     if(!sense && destination!=='new')throw Error('저장할 뜻을 선택하세요.');
@@ -72,7 +75,7 @@ export function appendRow(w,row,destination,settings,keep,tags=[]) {
         for(const id of detailKeys(w.lang))if(keep.includes(id)&&row[id])sense[id]=row[id];
         w.senses.push(sense);
     }
-    if(!sense.examples.some(x=>key(x.sentence)===key(row.sentence)&&key(x.form)===key(row.form))){
+    if(!hasExample(sense,row)){
         sense.examples.push({id:uid(),form:row.form,sentence:row.sentence,source:row.source||'',
             translation:keep.includes('translation')?row.translation||'':'',literal:keep.includes('literal')?row.literal||'':''});
     }

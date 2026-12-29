@@ -9,6 +9,7 @@ import { openPreferences } from '../src/preferences.js';
 import { settingsFile, promptsFile } from '../src/storage/server-files.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
 import { recentAnalysis, rememberAnalysis } from '../src/analysis/recent.js';
+import { learningInfo } from '../src/analysis/save-options.js';
 import { restore, tsv } from '../src/transfer/formats.js';
 import { sections } from '../src/prompts/defaults.js';
 import { builtIn, original, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
@@ -39,6 +40,24 @@ test('only the latest successful analysis and its own choices survive in memory'
     assert.equal(recentAnalysis(),next);
     assert.equal(next.items.length,1);
     assert.ok(next.items[0].keep.has('nuance'));
+});
+test('inline choices cover only analyzed values outside the saved defaults',()=>{
+    for(const lang of ['en','ja','zh']){
+        const data={...row,lang,type:'구동사',origin:'<script>example</script>',literal:'직역',usage:['일상회화']};
+        const fields=['reading','origin','pairs','translation','literal','type','level','exam','usage','nuance'];
+        const opts={analyze:fields,save:['nuance']};
+        const [item]=rememberAnalysis([data],opts).items;
+        const html=learningInfo(data,item,0);
+        for(const key of ['origin','translation','literal','type','level','exam','usage']){
+            assert.ok(html.includes('data-field="'+key+'"'));
+        }
+        assert.doesNotMatch(html,/data-field="(reading|pairs|nuance)"|<script>/);
+        assert.ok(html.includes('keep0_nuance'));
+        item.keep.add('origin');
+        assert.deepEqual(opts.save,['nuance']);
+        assert.ok(item.optional.includes('origin'));
+        assert.ok(!rememberAnalysis([data],opts).items[0].keep.has('origin'));
+    }
 });
 test('language detection',()=>{
     assert.equal(detect('今日はいい天気'),'ja');assert.equal(detect('天氣很好'),'zh');assert.equal(detect('go home'),'en');

@@ -14,7 +14,8 @@ export function rememberAnalysis(rows,{analyze,save}){
         items:rows.map((row,i)=>{
             const available=analyze.filter(id=>Object.hasOwn(fields,id)&&row[id]?.length);
             const keep=new Set(available.filter(id=>save.includes(id)));
-            return {available,keep,picked:i===0,destination:'',open:[i===0]};
+            const optional=available.filter(id=>!keep.has(id));
+            return {available,optional,keep,picked:i===0,destination:'',open:[i===0]};
         })
     };
     return latest;

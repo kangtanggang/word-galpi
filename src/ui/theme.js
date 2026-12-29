@@ -108,6 +108,12 @@ details>summary{font-weight:600;color:var(--ink)}
 .result details{margin:0}
 .result summary{font-weight:400}
 .result small{font-family:inherit}
+.result .addInfo{min-height:34px;padding:4px 10px;font-size:13px;color:var(--ink);border-color:var(--line);background:var(--paper)}
+.result .addInfo[aria-pressed=true]{background:var(--action);border-color:var(--action);color:white}
+.result .addInfo:disabled,.result .check:has(input:disabled){opacity:.52;cursor:default}
+.result .check input:disabled{cursor:default}
+.result .excerpt p{display:flow-root}
+.result .excerpt .addInfo{float:right;margin-left:8px}
 .term{font-weight:bold}
 .definition{display:block;font-size:15px;margin-top:4px}
 .fact,.excerpt{font-size:14px;line-height:1.65;margin:10px 0;text-align:left}

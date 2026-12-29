@@ -5,7 +5,7 @@
 ## 처음 작업할 때
 
 1. [인계서](docs/HANDOFF.md)에서 현재 상태와 검증 범위를 확인한다.
-2. [기능 명세](docs/SPEC.md)와 [설계 결정](docs/DECISIONS.md)을 읽고, 변경 대상에 따라 [아키텍처](docs/ARCHITECTURE.md), [데이터](docs/DATA_SCHEMA.md), [디자인](docs/DESIGN.md)을 참고한다.
+2. 작업에 필요한 부분만 추가로 읽는다. 동작·기획·화면은 [기능 명세](docs/SPEC.md), 구현·검증·버전 관리는 [개발 안내](docs/DEVELOPMENT.md), 저장·가져오기는 [데이터 명세](docs/DATA_SCHEMA.md), 향후 기능은 [로드맵](docs/ROADMAP.md)을 참고한다.
 3. Git 저장소이면 `git status --short`와 `git log -3 --oneline`을 확인한다. 소스 ZIP에는 이력이 없으므로 인계서를 기준으로 삼는다. 작업 대상은 manifest.json과 이 문서가 있는 폴더다.
 
 ## 지켜야 할 동작
@@ -26,8 +26,9 @@
 
 ## 작업을 마칠 때
 
-- `npm test`와 `npm run build`를 실행한다. 화면, 선택, 저장, 연결 코드가 바뀌었다면 [브라우저 테스트](docs/ARCHITECTURE.md)도 점검한다. 실행하지 못한 테스트와 실제 환경에서 확인하지 못한 사항은 인계서에 적는다.
-- [HANDOFF.md](docs/HANDOFF.md)에 변경 내용·검증·다음 작업을 갱신한다. 사용자에게 보이는 동작이 바뀌면 [변경 이력](docs/CHANGELOG.md), [사용법](docs/USAGE.md), 관련 명세를 맞춘다. 합의하지 않은 제안은 [로드맵](docs/ROADMAP.md)에 후보로 둔다.
+- `npm test`와 `npm run build`를 실행한다. 화면, 선택, 저장, 연결 코드가 바뀌었다면 [브라우저 테스트](docs/DEVELOPMENT.md)도 점검한다. 실행하지 못한 테스트와 실제 환경에서 확인하지 못한 사항은 인계서에 적는다.
+- 개발 후 [인계서](docs/HANDOFF.md)는 현재 상태·검증 범위·남은 과제만 남도록 갱신한다. 이전 작업 기록을 누적하지 않는다. 사용자에게 보이는 동작이 바뀌면 [변경 이력](docs/CHANGELOG.md), [사용법](docs/USAGE.md), 관련 명세를 맞춘다. 합의하지 않은 제안은 [로드맵](docs/ROADMAP.md)에 후보로 둔다.
 - 프로젝트 문서는 `docs/`에 둔다. 저장소 루트의 `AGENTS.md`와 GitHub의 오류 신고 양식은 기존 위치에 유지한다.
+- 커밋 전에 이 저장소의 작성자와 커미터가 프로젝트 명의인지 확인한다. 개인 계정·이메일이나 AI 공동 작성자를 추가하지 않는다. 다른 저장소에 영향을 주는 전역 설정은 변경하지 않는다.
 - 커밋 제목은 한 가지 변경을 짧게 요약한다. 한 줄을 비우고 이유, 세부 내용과 검증 결과를 본문에 쓴다.
 - [버전 관리 기준](docs/DEVELOPMENT.md)에 따라 호환성 변경, 기능 추가, 오류 수정을 구분한다. 문서만 수정하거나 동작을 유지한 채 코드를 정리할 때는 버전을 유지한다. 제품 버전은 `manifest.json`을 기준으로 한다. 설치 ZIP은 `npm run pack:extension`으로 커밋된 HEAD에서 만든다. 배포나 원격 게시를 별도로 요청받지 않았다면 로컬 작업 결과만 전달한다.

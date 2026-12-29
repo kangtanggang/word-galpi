@@ -53,11 +53,11 @@ test('domain, storage and shared UI have one-way dependencies',()=>{
 test('release notes and installation docs match the manifest version',()=>{
     const latest=read('docs/CHANGELOG.md').match(/^## (\d+\.\d+\.\d+)$/m);
     assert.equal(latest?.[1],manifest.version);
-    for(const name of ['README','USAGE','UPDATES','DEVELOPMENT','SPEC','HANDOFF','DATA_SCHEMA']){
+    for(const name of ['README','USAGE','DEVELOPMENT','SPEC','HANDOFF','DATA_SCHEMA']){
         const firstVersion=read('docs/'+name+'.md').match(/\b\d+\.\d+\.\d+\b/);
         assert.equal(firstVersion?.[0],manifest.version,name);
     }
-    for(const name of ['USAGE','GITHUB']){
+    for(const name of ['USAGE','DEVELOPMENT']){
         const zip=read('docs/'+name+'.md').match(/word-galpi-(\d+\.\d+\.\d+)\.zip/);
         assert.equal(zip?.[1],manifest.version,name+' ZIP');
     }

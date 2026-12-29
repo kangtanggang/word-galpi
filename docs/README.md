@@ -2,7 +2,7 @@
 
 SillyTavern에서 영어·일본어·중국어 표현을 골라 한국어로 이해하고, 읽던 문장으로 다시 공부하는 단어장입니다.
 
-[설치와 사용법](USAGE.md) · [1.1.0 기능 안내](UPDATES.md) · [변경 이력](CHANGELOG.md) · [추후 계획](ROADMAP.md) · [개발 인계서](HANDOFF.md)
+[설치와 사용법](USAGE.md) · [1.1.0 변경 이력](CHANGELOG.md) · [추후 계획](ROADMAP.md) · [개발 인계서](HANDOFF.md)
 
 | 분석 전 확인 | 어휘와 뉘앙스 | 내 단어장 |
 |:---:|:---:|:---:|
@@ -24,8 +24,8 @@ SillyTavern에서 영어·일본어·중국어 표현을 골라 한국어로 이
 | 목적 | 문서 |
 |---|---|
 | 새 대화 또는 다른 AI에서 시작 | [작업 지침](../AGENTS.md) · [현재 상태와 인계용 요청문](HANDOFF.md) |
-| GitHub 관리와 백업 | [공개 저장소 동기화·AI 인계·복원](GITHUB.md) |
-| 기획 의도와 화면 | [기능 명세](SPEC.md) · [설계 결정](DECISIONS.md) · [디자인](DESIGN.md) |
-| 구현과 검증 | [아키텍처와 테스트](ARCHITECTURE.md) · [저장 형식](DATA_SCHEMA.md) · [버전 기준과 모듈별 역할](DEVELOPMENT.md) |
+| 동작과 화면 확인 | [기능 명세·기획 의도·디자인](SPEC.md) |
+| 코드 수정과 검증 | [구조·모듈·테스트·버전 관리](DEVELOPMENT.md) |
+| 저장과 백업 호환성 확인 | [데이터 명세](DATA_SCHEMA.md) |
 
 기본 검사는 `npm test`, 오프라인 체험판 생성은 `npm run build`입니다. 결과 파일은 `dist/word-galpi-demo.html`입니다. `npm run pack:extension`은 커밋된 HEAD로 설치 ZIP을 만듭니다.

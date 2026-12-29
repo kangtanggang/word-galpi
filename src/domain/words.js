@@ -6,7 +6,7 @@ import { key, uid, unique, normalize } from './text.js';
 // Read legacy galpi-v2 fields without changing the record during review or export.
 const oldNuance=['register','caution'];
 const oldRelations=['synonyms','antonyms'];
-const legacyKeys=['related','inflection','count','transitivity','classifier','separable','polyphone',...oldNuance,...oldRelations];
+const legacyKeys=['related','inflection','count','transitivity','classifier','separable','polyphone','honorific',...oldNuance,...oldRelations];
 // Older separable entries can contain free-form examples as well as plain labels.
 function separableLabel(lang,sense){
     return lang==='zh'&&sense.pos==='동사'&&sense.separable==='이합사';

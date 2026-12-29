@@ -17,7 +17,7 @@ export const optional={
 };
 export const languageFields={
     en:{family:'변화형·파생어'},
-    ja:{family:'활용형·파생어',romaji:'로마자',honorific:'경어'},
+    ja:{family:'활용형·파생어',romaji:'로마자'},
     zh:{variants:'간체·번체'}
 };
 export const fieldsFor=lang=>({...optional,...languageFields[lang],reading:{en:'IPA 발음',ja:'후리가나',zh:'성조 포함 병음'}[lang]});
@@ -29,9 +29,10 @@ const mergedFields=new Map([
     ['related','pairs'],['inflection','family'],['register','nuance'],['caution','nuance'],
     ['synonyms','relations'],['antonyms','relations'],['separable','nuance'],['polyphone','nuance']
 ]);
+const retiredFields=new Set(['count','transitivity','classifier','honorific']);
 function mergedOptions(ids){
     if(!Array.isArray(ids))return ids;
-    const current=ids.filter(id=>id!=='count'&&id!=='transitivity'&&id!=='classifier')
+    const current=ids.filter(id=>!retiredFields.has(id))
         .map(id=>mergedFields.get(id)??id);
     return [...new Set(current)];
 }

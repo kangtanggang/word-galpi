@@ -72,11 +72,13 @@ try{
     // Capture the complete language section at each width, including rows below the fold.
     const viewport=page.viewportSize();
     await page.setViewportSize({...viewport,height:1700});
-    for(const [lang,rows] of [['ja',12],['zh',11],['en',10]]){
+    for(const [lang,rows] of [['ja',11],['zh',11],['en',10]]){
         await loc('#lang').selectOption(lang);
         assert.equal(await loc('.fieldRows > .prefrow:not(.prefHead)').count(),rows);
         assert.equal(await loc('#ask-synonyms,#save-synonyms,#ask-antonyms,#save-antonyms').count(),0);
         assert.equal(await loc('#ask-classifier,#ask-separable,#ask-polyphone').count(),0);
+        assert.equal(await loc('#ask-honorific,#save-honorific').count(),0);
+        if(lang==='ja')assert.equal(await loc('#ask-romaji').count(),1);
         if(lang==='zh')assert.equal(await loc('#ask-variants').count(),1);
         assert.equal(await loc('#ask-relations').getAttribute('aria-label'),'유의어·반의어 분석');
         assert.equal(await loc('#save-relations').isDisabled(),true);

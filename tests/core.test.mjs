@@ -327,6 +327,29 @@ test('combined details request useful forms, collocations and etymology only whe
     assert.equal(s.family,'given up');assert.ok(s.origin);assert.equal(s.pairs,undefined);
 });
 
+test('retired Japanese honorific option is ignored without folding it into other fields',()=>{
+    const previous={analyze:['reading','honorific','romaji'],save:['reading','honorific']};
+    const opts=prefs({langs:{ja:previous}}).langs.ja;
+    assert.deepEqual(opts.analyze,['reading','romaji']);
+    assert.deepEqual(opts.save,['reading']);
+    assert.ok(!('honorific' in fieldsFor('ja')));
+    const term='召し上がる',sentence='何を召し上がりますか。';
+    const request={...req,lang:'ja',focus:'召し上がり',context:sentence,scope:sentence};
+    const stale={...opts,...previous};
+    for(const preset of [original,builtIn]){
+        assert.doesNotMatch(buildPrompt(request,{...stale,...preset})[0].content,/honorific|경어|존경어|겸양어/);
+    }
+    const [item]=parseResults(JSON.stringify({items:[{term,form:'召し上がり',meaning:'드시다',pos:'동사',sentence,honorific:'존경어'}]}),request,stale);
+    assert.equal(item.term,term);
+    assert.ok(!('honorific' in item));
+    const w=makeWord(item),sense=appendRow(w,item,'new',prefs(),previous.save);
+    assert.ok(!('honorific' in sense));
+    sense.honorific='저장된 설명';
+    assert.equal(restore({format:'galpi-v2',words:[w]},[]).fresh[0].senses[0].honorific,'저장된 설명');
+    assert.equal(detailValue('ja',sense,'pos'),'동사');
+    assert.equal(detailValue('ja',sense,'nuance'),'');
+});
+
 test('English noun labels are readable in both presets, saved records and old model output',()=>{
     const opts=prefs().langs.en;
     for(const preset of [builtIn,original]){

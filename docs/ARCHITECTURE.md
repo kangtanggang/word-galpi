@@ -52,4 +52,4 @@ Windows에서 Edge가 설치되어 있다면 Chromium 설치를 생략할 수 �
 
 `npm run pack:extension`은 Git 저장소에서 현재 HEAD의 실행 파일과 설치 문서만 골라 `dist/word-galpi-버전.zip`을 만든다. 작업 트리에만 있는 편집 내용은 포함하지 않으므로 테스트 후 커밋한다. 소스 ZIP만 있다면 Git 이력을 포함하는 저장소에서 패키징한다.
 
-GitHub Actions의 `.github/workflows/check.yml`은 기본 테스트, 체험판 빌드, 설치 ZIP 생성을 수행하도록 구성했다. UI 검사는 로컬에서 별도로 실행한다. 자동으로 릴리스를 게시하거나 다른 저장소로 푸시하는 단계는 없다.
+[GitHub Actions](https://github.com/tong-KKang/word-galpi/actions/workflows/check.yml)는 `main` 또는 `v*` 태그 푸시, 풀 리퀘스트, 수동 실행 시 기본 테스트, 체험판 빌드와 설치 ZIP 생성을 수행한다. `word-galpi-build`에 설치 ZIP과 체험판을 7일간 보관한다. [실행 결과 다운로드 방법](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)을 참고한다. UI 검사는 로컬에서 따로 실행한다. 자동으로 릴리스를 게시하거나 다른 저장소로 푸시하는 단계는 없다.

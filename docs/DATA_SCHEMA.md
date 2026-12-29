@@ -8,12 +8,14 @@
 |---|---|
 | 환경설정 | `user/files/Galpi_settings.json`의 `settings`에 토글, 프로필 ID, 범위, 언어별 설정, 복습 기본값과 사용자 태그 표시 설정을 둔다. 형식은 `galpi-settings-v1`이다. |
 | 프리셋 | `user/files/Galpi_prompts.json`의 `active`와 `items`에 선택 번호와 사용자 편집 내용을 둔다. 형식은 `galpi-prompts-v1`이다. |
-| 이전 설정 | 기존 `extensionSettings.galpi2`와 시제품의 `extensionSettings.galpiNotebook`은 이전용으로만 읽는다. |
+| 이전 설정 | 전용 파일이 둘 다 없으면 `extensionSettings.galpi2`를 우선 복사한다. 시제품의 `extensionSettings.galpiNotebook`만 있으면 `enabled`만 이어받는다. 기존 카드는 사용자가 따로 가져온다. |
 | 색인 | 계정별 `user/files/Galpi_v2_index.txt`에 version, rev, pages 저장 |
 | 묶음 | 각 페이지의 name과 keys가 파일과 정규화된 표제어 목록을 나타낸다. 한 파일에 최대 128개 표제어를 저장한다. |
-| 사용자 백업 | `format` 값이 `galpi-v2`인 객체의 words 배열. 연결 프로필이나 API 키를 넣지 않는다. |
+| 사용자 백업 | `format` 값이 `galpi-v2`인 객체의 words 배열. 단어별 태그와 복습 기록을 포함한다. 환경설정, 프리셋, 연결 프로필과 API 키는 제외한다. |
 
 설정과 프리셋은 압축하지 않는 UTF-8 JSON이다. 단어장 색인과 어휘 묶음은 크기가 크면 지원 브라우저에서 gzip으로 압축한다. 형식은 선두 바이트로 확인한다. 업로드에 사용하는 Base64 인코딩은 비밀 보관 수단이 아니다. [파일 저장 과정](DEVELOPMENT.md)을 참고한다.
+
+두 전용 JSON 중 하나만 있으면 새로 창을 열 때 오류를 표시한다. 남은 파일로 설정을 재구성하지 않는다. 동기화 또는 백업 복구 절차는 [사용법](USAGE.md)을 참고한다.
 
 ## 프롬프트 프리셋
 

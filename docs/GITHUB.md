@@ -1,36 +1,54 @@
-# GitHub 등록과 다른 AI에게 인계하기
+# 공개 저장소 관리와 AI 인계
 
-## 첫 등록
+갈피는 [tong-KKang/word-galpi](https://github.com/tong-KKang/word-galpi)의 **공개 저장소**에서 관리합니다. 기본 브랜치는 `main`입니다. 이미 등록되어 있으므로 새 저장소를 만들거나 공개 범위를 바꿀 필요가 없습니다.
 
-1. **word-galpi** 폴더를 선택한다. 같은 위치에 manifest.json, AGENTS.md와 .git이 있어야 한다. 상위 작업 폴더에는 다른 프로젝트가 있을 수 있다.
-2. `git status --short`와 `git remote -v`로 변경 사항과 기존 원격 연결을 확인한다. 원격이 이미 있다면 계정과 이름을 확인하고 중복 생성하지 않는다.
-3. 새 비공개 저장소를 만드는 경우 아래 두 방법 중 하나를 쓴다. 실제 대화, 키, 백업, 프로필 파일이 포함되지 않았는지 먼저 확인한다.
+`package.json`의 `"private": true`는 [npm에 패키지를 실수로 게시하는 일을 막는 설정](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#private)입니다. GitHub 저장소의 공개 범위에는 영향을 주지 않습니다.
 
-### GitHub Desktop
+실리태번에서 사용하려면 [설치와 업데이트](USAGE.md)를 따라 주세요. 아래는 코드를 수정하거나 다른 AI와 작업을 이어갈 때 쓰는 안내입니다.
 
-**File → Add local repository**에서 word-galpi를 선택한 뒤 **Publish repository**를 누른다. 올바른 계정을 고르고 **Keep this code private**를 체크한 상태로 게시한다. [GitHub Desktop 등록 안내](https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-an-existing-project-to-github-using-github-desktop)
+## 다른 AI에게 이어서 맡기기
 
-### Git 명령줄
+아래 요청과 함께 원하는 작업을 적어 주세요.
 
-GitHub에서 README나 라이선스를 추가하지 않은 빈 비공개 저장소를 만든 뒤 아래 OWNER를 자신의 계정으로 바꾼다. 기존 원격이 없는 경우에만 실행한다. [GitHub 로컬 코드 등록 안내](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+> https://github.com/tong-KKang/word-galpi 의 main 브랜치를 기준으로 작업해 줘. 먼저 AGENTS.md와 HANDOFF.md를 읽고 기준 커밋을 알려줘. 기존 변경을 보존하고, 작업 후 검증한 내용과 남은 과제를 인계서에 정리해 줘. 별도 요청 전에는 GitHub에 올리지 마.
+
+- 파일을 열 수 있는 AI에는 [작업 지침](../AGENTS.md)과 [인계서](../HANDOFF.md)를 직접 연결할 수도 있습니다. 링크만으로는 AI에 쓰기 권한이 생기지 않습니다.
+- GitHub를 읽지 못하면 **소스 ZIP**을 첨부하세요. 설치 ZIP에는 인계서와 테스트가 빠져 있습니다.
+- GitHub 링크에는 아직 푸시하지 않은 로컬 작업이 보이지 않습니다. 같은 버전 번호로 여러 번 수정했을 수 있으므로 재현이 필요하면 커밋 번호도 함께 전달하세요.
+
+## GitHub Desktop에서 작업하기
+
+1. 기존 개발 폴더라면 **File → Add local repository**에서 `word-galpi`를 선택합니다. 새 PC에서는 **File → Clone repository**로 위 저장소를 복제합니다. 상위 작업 폴더나 실리태번에서 사용 중인 설치 폴더와 구분하세요.
+2. **Current branch**가 `main`인지 확인하고 **Fetch origin**을 누릅니다. 다른 기기나 AI가 올린 변경이 있으면 로컬 작업을 먼저 보관한 뒤 **Pull origin**으로 받습니다.
+3. 수정 후 **Changes**에서 파일별 차이를 검토합니다. 공개해도 되는 변경만 선택하세요. 실제 채팅, API 키, 연결 프로필, 계정의 `user/files/`, 개인 프리셋과 백업은 제외합니다. 공개 이슈의 첨부 파일과 화면 캡처도 확인하세요.
+4. [검사와 빌드](ARCHITECTURE.md)를 마친 뒤 **Commit to main**으로 로컬에 기록합니다. 이미 커밋한 변경은 **History**에서 확인할 수 있습니다.
+5. 공유하려는 커밋을 확인한 뒤 **Push origin**으로 게시합니다. [main 이력](https://github.com/tong-KKang/word-galpi/commits/main/)과 [자동 검사 결과](https://github.com/tong-KKang/word-galpi/actions/workflows/check.yml)를 확인하세요. 사용 중인 실리태번에는 별도로 업데이트를 적용합니다.
+
+[GitHub Desktop 동기화 안내](https://docs.github.com/en/desktop/working-with-your-remote-repository-on-github-or-github-enterprise/syncing-your-branch-in-github-desktop)
+
+### 명령줄을 쓰는 경우
+
+처음 받는 PC라면 `git clone https://github.com/tong-KKang/word-galpi.git`으로 복제합니다. 기존 개발 폴더에서는 아래 순서로 확인합니다.
 
 ```sh
-git remote add origin https://github.com/OWNER/word-galpi.git
-git push -u origin main
-git push origin v1.0.0
+git status -sb
+git remote -v
+git fetch origin
+git log --oneline --left-right HEAD...origin/main
 ```
 
-첫 태그는 word-galpi 1.0.0의 기준 커밋이다. 다른 AI에 인계할 때는 최신 문서와 테스트가 들어 있는 **main** 브랜치를 지정한다.
+`main`에서 작업 중이고 미커밋 변경이 없으면 `git pull --ff-only origin main`으로 최신 내용을 받습니다. 이력이 갈라져 실패하면 양쪽 커밋을 확인하고 병합 방법을 정하세요. 게시할 때는 `git log --oneline origin/main..HEAD`로 검토하고 `git push origin main`을 실행합니다.
 
-## 다른 AI에게 전달하기
+## 용도별 파일과 복원
 
-- 해당 AI가 비공개 GitHub 저장소를 읽을 수 있으면 저장소의 main을 연결하고 [인계서](../HANDOFF.md)의 요청문을 사용한다.
-- 파일만 전달할 수 있으면 소스 ZIP을 첨부한다. 설치 ZIP에는 개발 지침과 테스트가 빠져 있다.
-- 전체 이력을 옮길 때는 Git 번들을 사용한다. 번들로 복제한 저장소의 origin은 번들 파일이므로 GitHub 원격과 구분한다.
+| 목적 | 준비할 파일 |
+|---|---|
+| 설치 | `npm run pack:extension`으로 만든 `dist/word-galpi-1.0.0.zip` |
+| 개발 인계 | 문서, 테스트와 소스가 들어 있는 소스 ZIP |
+| Git 이력 보관 | 로컬 main과 태그를 담은 Git 번들 |
+| 개인 단어장과 설정 이전 | [사용법](USAGE.md)에 따라 단어장 JSON과 설정 파일 두 개를 따로 백업 |
 
-## 다음 업데이트 후 다시 만들기
-
-커밋을 마친 후 word-galpi 폴더에서 아래 명령을 실행한다. 저장소 상위에 같은 이름의 백업이 있다면 새 이름을 사용한다.
+설치 ZIP과 아래 소스 ZIP은 커밋된 `HEAD`를 사용합니다. 수정 중인 파일은 포함되지 않습니다. 저장소 상위 폴더에 같은 이름의 파일이 있다면 새 이름을 사용하세요.
 
 ```sh
 git archive --format=zip --prefix=word-galpi/ --output=../word-galpi-source.zip HEAD
@@ -38,4 +56,4 @@ git bundle create ../word-galpi-history.bundle main --tags
 git bundle verify ../word-galpi-history.bundle
 ```
 
-번들에서 새 폴더로 복원하려면 `git clone -b main ../word-galpi-history.bundle ../word-galpi-restored`를 사용한다. 민감한 내용을 과거에 커밋했다면 번들에도 남을 수 있으므로 다른 사람과 공유하기 전 이력을 확인한다.
+복원은 `git clone -b main ../word-galpi-history.bundle ../word-galpi-restored`로 새 폴더에 합니다. 복원 직후 원격 주소는 번들 파일을 가리킵니다. 번들에는 과거에 커밋한 내용까지 남으므로 공유 전에 이력을 확인하세요.

@@ -3,7 +3,8 @@ import { languages, detailKeys, tagKeys } from './language.js';
 import { key, uid, unique, normalize } from './text.js';
 
 // Read legacy galpi-v2 fields without changing the record during review or export.
-const legacyKeys=['related','inflection','count','transitivity'];
+const oldNuance=['register','caution'];
+const legacyKeys=['related','inflection','count','transitivity',...oldNuance];
 function previousKey(lang,id){
     if(id==='pos')return lang==='en'?'count':lang==='ja'?'transitivity':null;
     if(id==='pairs')return 'related';
@@ -11,6 +12,7 @@ function previousKey(lang,id){
     return null;
 }
 export function detailValue(lang,sense,id){
+    if(id==='nuance')return unique([sense.nuance,...oldNuance.map(k=>sense[k])]).join(' / ');
     const key=previousKey(lang,id);
     const value=sense[id]||'',old=key&&sense[key];
     if(!old||value===old)return value;
@@ -25,6 +27,7 @@ export function editDetail(lang,sense,id,text){
     if(normalize(detailValue(lang,sense,id))===normalize(text))return;
     const old=previousKey(lang,id);
     if(old)delete sense[old];
+    if(id==='nuance')for(const key of oldNuance)delete sense[key];
     sense[id]=normalize(text);
 }
 

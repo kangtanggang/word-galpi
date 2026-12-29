@@ -4,13 +4,14 @@ export const levels={
     ja:['N5','N4','N3','N2','N1'],
     zh:['HSK 1','HSK 2','HSK 3','HSK 4','HSK 5','HSK 6','HSK 7–9']
 };
-export const exams={en:['TOEIC','TOEFL','IELTS','TEPS','GRE','수능'],ja:['JLPT','JPT','EJU'],zh:['HSK','HSKK','BCT']};
+export const exams={en:['TOEIC','TOEFL','IELTS','TEPS','GRE'],ja:['JLPT','JPT','EJU'],zh:['HSK','HSKK','BCT']};
+export const selectedExams=(lang,ids)=>exams[lang].filter(name=>ids.includes(name));
 export const situations='일상회화 문어체 격식체 감정묘사 행동묘사 외모묘사 대화 연애 갈등 전투 판타지 고어 속어 비속어 성적표현'.split(' ');
 export const types='명사 대명사 동사 형용사 부사 전치사 조사 접속사 감탄사 숙어 구동사 관용구 연어 성어 의성어 의태어 기타'.split(' ');
 const tagFields={level:'난이도 태그',type:'어휘 유형 태그',usage:'사용 상황 태그',exam:'시험 관련 태그'};
 export const tagKeys=Object.keys(tagFields);
 export const optional={
-    reading:'발음', translation:'원문 번역',literal:'직역',nuance:'어휘의 뉘앙스',register:'격식·말투',caution:'사용 시 주의점',
+    reading:'발음', translation:'원문 번역',literal:'직역',nuance:'뉘앙스·용법',
     synonyms:'유의어',antonyms:'반의어',pairs:'함께 쓰이는 표현',extra:'추가 예문',origin:'어원',family:'파생어',
     ...tagFields
 };
@@ -24,18 +25,20 @@ const nonDetails=['translation','literal',...tagKeys];
 export const detailKeys=lang=>Object.keys(fieldsFor(lang)).filter(id=>!nonDetails.includes(id));
 
 // Combine each column independently. Reading existing preferences never writes them to disk.
+const mergedFields=new Map([['related','pairs'],['inflection','family'],['register','nuance'],['caution','nuance']]);
 function mergedOptions(ids){
     if(!Array.isArray(ids))return ids;
     const current=ids.filter(id=>id!=='count'&&id!=='transitivity')
-        .map(id=>id==='related'?'pairs':id==='inflection'?'family':id);
+        .map(id=>mergedFields.get(id)??id);
     return [...new Set(current)];
 }
 
 export function prefs(input={}) {
-    const defaults=['reading','translation','nuance','register','caution','level','type','usage'];
+    const defaults=['reading','translation','nuance','level','type','usage'];
     const langs={};
     for(const l of Object.keys(languages)){
         const opts={level:'',analyze:defaults,save:defaults,exams:[...exams[l]],prompt:'',...input.langs?.[l]};
+        if(Array.isArray(opts.exams)&&opts.exams.every(name=>typeof name==='string'))opts.exams=selectedExams(l,opts.exams);
         langs[l]={...opts,analyze:mergedOptions(opts.analyze),save:mergedOptions(opts.save)};
     }
     return {enabled:true,profile:'',mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false, ...input,langs};

@@ -16,7 +16,7 @@ export function tsv(words,fields=Object.keys(columns),simple=false){
         const values={Word:w.term,Language:languages[w.lang],Tags:tagsOf(w).map(t=>t.replace(/\s+/g,'_')).join(' ')};
         const backs=[];
         for(const s of w.senses){
-            const row={...values,GalpiID:w.id+'-'+s.id,Meaning:s.meaning,Reading:s.reading,PartOfSpeech:detailValue(w.lang,s,'pos'),Nuance:s.nuance,
+            const row={...values,GalpiID:w.id+'-'+s.id,Meaning:s.meaning,Reading:s.reading,PartOfSpeech:detailValue(w.lang,s,'pos'),Nuance:detailValue(w.lang,s,'nuance'),
                 Example:s.examples.map(e=>e.sentence).filter(Boolean).join(' / '),Translation:s.examples.map(e=>e.translation).filter(Boolean).join(' / ')};
             if(simple)backs.push(fields.filter(id=>!['Word','Tags'].includes(id)).map(k=>row[k]).filter(Boolean).join(' · '));
             else lines.push(order.map(k=>tsvCell(row[k])).join('\t'));

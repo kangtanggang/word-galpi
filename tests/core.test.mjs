@@ -209,6 +209,46 @@ test('only enabled fields, main expression ignores level, exams from selected se
     assert.throws(()=>parseResults('bad',req,opts));
     assert.throws(()=>parseResults(JSON.stringify({items:[{...row,sentence:'I gave up never.'}]}),req,opts));
 });
+test('retired exams cannot be requested or returned from old preferences',()=>{
+    const opts={...prefs().langs.en,analyze:['exam'],exams:['수능','TOEFL']};
+    assert.deepEqual(prefs({langs:{en:opts}}).langs.en.exams,['TOEFL']);
+    const raw=JSON.stringify({items:[{...row,exam:['수능','TOEFL','GRE']}]});
+    assert.deepEqual(parseResults(raw,req,opts)[0].exam,['TOEFL']);
+    assert.doesNotMatch(buildPrompt(req,opts)[0].content,/수능/);
+    opts.exams=['수능'];
+    assert.doesNotMatch(buildPrompt(req,opts)[0].content,/exam =|"exam"/);
+});
+
+test('tone and cautions share one optional nuance field across presets and languages',()=>{
+    for(const lang of ['en','ja','zh']){
+        const opts=prefs({langs:{[lang]:{analyze:['register','caution','nuance'],save:['caution']}}}).langs[lang];
+        assert.deepEqual(opts.analyze,['nuance']);
+        assert.deepEqual(opts.save,['nuance']);
+        for(const preset of [original,builtIn]){
+            const prompt=analyze=>buildPrompt({...req,lang},{...opts,...preset,analyze})[0].content;
+            assert.match(prompt(opts.analyze),/nuance = .*격식·말투.*주의점/);
+            assert.doesNotMatch(prompt(opts.analyze),/register|caution/);
+            assert.doesNotMatch(prompt([]),/nuance|격식·말투|주의점/);
+        }
+    }
+    assert.deepEqual(prefs({langs:{en:{analyze:['register'],save:[]}}}).langs.en.save,[]);
+});
+
+test('legacy tone and cautions appear in one field and survive until explicitly edited',()=>{
+    const w=word(),s=w.senses[0];
+    Object.assign(s,{register:'구어체',caution:'목적어 주의'});
+    const before=structuredClone(s);
+    const combined='그만두다 / 구어체 / 목적어 주의';
+    assert.equal(detailValue('en',s,'nuance'),combined);
+    assert.ok(tsv([w]).includes(combined));
+    editDetail('en',s,'nuance',combined);
+    assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh[0].senses[0],before);
+    editDetail('en',s,'nuance','수정');
+    assert.equal(detailValue('en',s,'nuance'),'수정');
+    assert.ok(!('register' in s)&&!('caution' in s));
+    s.register={};assert.throws(()=>validateWord(w));
+});
+
 test('merged field preferences preserve independent analysis and storage choices',async()=>{
     const io=mock(),s=await openPreferences(io);
     await s.save(s.cfg);

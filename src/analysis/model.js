@@ -1,4 +1,4 @@
-import { languages, levels, situations, types, fieldsFor } from '../domain/language.js';
+import { languages, levels, situations, types, fieldsFor, selectedExams } from '../domain/language.js';
 import { normalize, key, wordKey, unique } from '../domain/text.js';
 import { profiles } from './profiles.js';
 import { guidance, sectionsFor } from '../prompts/defaults.js';
@@ -6,6 +6,7 @@ import { guidance, sectionsFor } from '../prompts/defaults.js';
 export function buildPrompt(req,opts) {
     const {lang,mode,focus,scope,context,limit,sentence}=req;
     const fields=fieldsFor(lang);
+    const exams=selectedExams(lang,opts.exams);
     const original=opts.base==='original';
     // Skip a sentence the user edited out: only text shown in the context field may be sent.
     const focusSentence=!original&&sentence&&key(sentence)!==key(context)&&key(context).includes(key(sentence))
@@ -15,7 +16,8 @@ export function buildPrompt(req,opts) {
     const defs={
         level:'뜻과 표현 자체의 추정 난이도 한 개 '+levels[lang].join('/'),
         usage:'직접 관련된 상황만 최대 세 개 배열 '+situations.join('/'),
-        exam:'관련성이 높은 시험만 배열, 빈출이라고 단정하지 말 것. 해당 없으면 []. 허용 목록 '+opts.exams.join('/'),
+        exam:'관련성이 높은 시험만 배열, 빈출이라고 단정하지 말 것. 해당 없으면 []. 허용 목록 '+exams.join('/'),
+        nuance:(original&&section('nuance')||fields.nuance)+'. 격식·말투 차이나 사용 시 주의점은 표현 선택에 영향을 줄 때만 덧붙여 한 문단으로 짧게 쓴다.',
         pairs:'이 뜻과 자연스럽게 함께 쓰이는 연어와 밀접한 관련 표현을 한국어 뜻과 함께 최대 5개. 실제로 자주 쓰는 조합 위주로 중복 없이.',
         family:(lang==='en'?'불규칙하거나 혼동하기 쉬운 주요 변화형만(규칙적 변화 생략). ':lang==='ja'?'학습 가치가 있는 예외적·혼동하기 쉬운 활용형만. ':'')+'자주 쓰는 주요 파생어와 각 품사·한국어 뜻. 없는 항목은 생략.',
         synonyms:'이 뜻의 유의어와 짧은 한국어 뜻 최대 5개를 한 문자열로',
@@ -24,11 +26,10 @@ export function buildPrompt(req,opts) {
         literal:'원문의 문법 구조와 수식 관계를 살린 학습용 직역',extra:'짧은 새 예문과 한국어 번역'
     };
     if(original){
-        defs.nuance=section('nuance');
         defs.translation=section('translation');
         defs.literal='예문 직역';
     }
-    const wanted=opts.analyze.filter(id=>Object.hasOwn(fields,id)&&id!=='type'&&!(id==='exam'&&!opts.exams.length));
+    const wanted=opts.analyze.filter(id=>Object.hasOwn(fields,id)&&id!=='type'&&!(id==='exam'&&!exams.length));
     if(opts.level&&opts.level!=='입문'&&mode&&!wanted.includes('level'))wanted.push('level');
     const shape={primary:true,term:'기본형',form:'실제 표현',pos:'품사 또는 유형',meaning:'한국어 뜻',sentence:'원문 한 문장'};
     for(const id of wanted)shape[id]=['usage','exam'].includes(id)?[]:'';
@@ -85,6 +86,7 @@ export function parseResults(raw,req,opts){
     if(!Array.isArray(items))throw Error('분석 결과가 잘렸거나 형식이 달라요. 추천 수나 분석 항목을 줄여 보세요.');
     const result=[],seen=new Set();
     const allowed=fieldsFor(lang);
+    const exams=selectedExams(lang,opts.exams);
     const shown=normalize(context),text=match(context),target=match(focus);
     for(const x of items){
         if(!x||typeof x!=='object')continue;
@@ -102,7 +104,7 @@ export function parseResults(raw,req,opts){
         if(!r.primary && opts.level && levels[lang].includes(x.level) && levels[lang].indexOf(x.level)<=levels[lang].indexOf(opts.level))continue;
         for(const id of opts.analyze){
             if(!Object.hasOwn(allowed,id))continue;
-            if(id==='exam')r.exam=included(x.exam,opts.exams);
+            if(id==='exam')r.exam=included(x.exam,exams);
             else if(id==='usage')r.usage=included(x.usage,situations).slice(0,3);
             else if(id==='type')r.type=typeTag(lang,r.pos);
             else if(id==='level')r.level=levels[lang].includes(x.level)?x.level:'';

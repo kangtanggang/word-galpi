@@ -69,7 +69,9 @@ try{
     page.once('dialog',d=>d.accept());await loc('#file').setInputFiles(backup);
     await loc('.item').nth(1).waitFor();
     await click('#settings');
-    assert.equal(await loc('#ask-count,#ask-related,#ask-inflection').count(),0);
+    assert.equal(await loc('#ask-count,#ask-related,#ask-inflection,#ask-register,#ask-caution,#save-register,#save-caution').count(),0);
+    assert.equal(await loc('#ask-nuance').getAttribute('aria-label'),'뉘앙스·용법 분석');
+    assert.equal(await loc('#save-nuance').isChecked(),true);
     assert.equal(await loc('#ask-pairs').getAttribute('aria-label'),'함께 쓰이는 표현 분석');
     assert.equal(await loc('#ask-family').getAttribute('aria-label'),'변화형·파생어 분석');
     assert.equal(await loc('#tagCount').textContent(),'3/4');
@@ -86,6 +88,8 @@ try{
     assert.equal(await loc('#exams').isVisible(),false);
     await click('#ask-exam');
     assert.equal(await loc('#exams').isVisible(),true);
+    assert.equal(await loc('#exams input').count(),5);
+    assert.doesNotMatch(await loc('#exams').innerText(),/수능/);
     assert.equal(await loc('#save-tags').evaluate(e=>e.indeterminate),true);
     await click('#save-tags');
     assert.equal(await loc('#save-exam').isChecked(),true);

@@ -16,7 +16,7 @@ try{
     page.setDefaultTimeout(4000);
     const loc=s=>page.locator(s);
     const click=s=>loc(s).click();
-    const shot=name=>page.screenshot({path:pathUtil.join(out,(mobile?'m-':'d-')+name+'.png')});
+    const shot=(name,target=page)=>target.screenshot({path:pathUtil.join(out,(mobile?'m-':'d-')+name+'.png')});
     await page.goto(pathToFileURL(pathUtil.join(root,'dist','word-galpi-demo.html')).href);
     await shot('reader');
     if(mobile)await click('#preview');else {await loc('em').first().dblclick();await click('.chip');}
@@ -69,6 +69,20 @@ try{
     page.once('dialog',d=>d.accept());await loc('#file').setInputFiles(backup);
     await loc('.item').nth(1).waitFor();
     await click('#settings');
+    // Capture the complete language section at each width, including rows below the fold.
+    const viewport=page.viewportSize();
+    await page.setViewportSize({...viewport,height:1700});
+    for(const [lang,rows] of [['ja',12],['zh',14],['en',10]]){
+        await loc('#lang').selectOption(lang);
+        assert.equal(await loc('.fieldRows > .prefrow:not(.prefHead)').count(),rows);
+        assert.equal(await loc('#ask-synonyms,#save-synonyms,#ask-antonyms,#save-antonyms').count(),0);
+        assert.equal(await loc('#ask-relations').getAttribute('aria-label'),'유의어·반의어 분석');
+        assert.equal(await loc('#save-relations').isDisabled(),true);
+        await shot('settings-'+lang,loc('#generalPanel > details').first());
+    }
+    await page.setViewportSize(viewport);
+    await click('#ask-relations');
+    assert.equal(await loc('#save-relations').isChecked(),false);
     assert.equal(await loc('#ask-count,#ask-related,#ask-inflection,#ask-register,#ask-caution,#save-register,#save-caution').count(),0);
     assert.equal(await loc('#ask-nuance').getAttribute('aria-label'),'뉘앙스·용법 분석');
     assert.equal(await loc('#save-nuance').isChecked(),true);
@@ -94,7 +108,7 @@ try{
     await click('#save-tags');
     assert.equal(await loc('#save-exam').isChecked(),true);
     await click('#exam0');
-    await loc('#ask-synonyms').evaluate(el=>el.closest('.prefrow').scrollIntoView({block:'start'}));
+    await loc('#ask-relations').evaluate(el=>el.closest('.prefrow').scrollIntoView({block:'start'}));
     assert.ok(await loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
     await shot('tags');
     await loc('#lang').selectOption('ja');
@@ -114,6 +128,8 @@ try{
     await click('#save');await loc('.item').nth(4).waitFor();
     await click('#settings');
     assert.equal(await loc('#ask-exam').isChecked(),true);
+    assert.equal(await loc('#ask-relations').isChecked(),true);
+    assert.equal(await loc('#save-relations').isChecked(),false);
     assert.equal(await loc('#exam0').isChecked(),false);
     assert.equal(await loc('#save-origin').isChecked(),true);
     assert.equal(await loc('#save-pairs').isChecked(),false);

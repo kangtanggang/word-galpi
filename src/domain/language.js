@@ -12,7 +12,7 @@ const tagFields={level:'난이도 태그',type:'어휘 유형 태그',usage:'사
 export const tagKeys=Object.keys(tagFields);
 export const optional={
     reading:'발음', translation:'원문 번역',literal:'직역',nuance:'뉘앙스·용법',
-    synonyms:'유의어',antonyms:'반의어',pairs:'함께 쓰이는 표현',extra:'추가 예문',origin:'어원',family:'파생어',
+    relations:'유의어·반의어',pairs:'함께 쓰이는 표현',extra:'추가 예문',origin:'어원',family:'파생어',
     ...tagFields
 };
 export const languageFields={
@@ -25,7 +25,10 @@ const nonDetails=['translation','literal',...tagKeys];
 export const detailKeys=lang=>Object.keys(fieldsFor(lang)).filter(id=>!nonDetails.includes(id));
 
 // Combine each column independently. Reading existing preferences never writes them to disk.
-const mergedFields=new Map([['related','pairs'],['inflection','family'],['register','nuance'],['caution','nuance']]);
+const mergedFields=new Map([
+    ['related','pairs'],['inflection','family'],['register','nuance'],['caution','nuance'],
+    ['synonyms','relations'],['antonyms','relations']
+]);
 function mergedOptions(ids){
     if(!Array.isArray(ids))return ids;
     const current=ids.filter(id=>id!=='count'&&id!=='transitivity')

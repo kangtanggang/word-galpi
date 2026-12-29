@@ -209,6 +209,45 @@ test('only enabled fields, main expression ignores level, exams from selected se
     assert.throws(()=>parseResults('bad',req,opts));
     assert.throws(()=>parseResults(JSON.stringify({items:[{...row,sentence:'I gave up never.'}]}),req,opts));
 });
+test('one optional relation field preserves independent analysis and saving across languages',()=>{
+    const relations='유의어 quit — 그만두다 / 반의어 persist — 계속하다';
+    for(const lang of ['en','ja','zh']){
+        const opts=prefs({langs:{[lang]:{analyze:['antonyms','synonyms'],save:['synonyms']}}}).langs[lang];
+        assert.deepEqual(opts.analyze,['relations']);
+        assert.deepEqual(opts.save,['relations']);
+        for(const preset of [original,builtIn]){
+            const system=buildPrompt({...req,lang},{...opts,...preset})[0].content;
+            assert.match(system,/relations = .*유의어.*반의어.*생략/);
+            assert.doesNotMatch(system,/synonyms|antonyms/);
+        }
+        const raw=JSON.stringify({items:[{...row,relations}]});
+        const [item]=parseResults(raw,{...req,lang},opts);
+        assert.equal(item.relations,relations);
+        assert.equal(appendRow(makeWord(item),item,'new',prefs(),[]).relations,undefined);
+        assert.equal(appendRow(makeWord(item),item,'new',prefs(),opts.save).relations,relations);
+        const defaults=prefs().langs[lang];
+        assert.doesNotMatch(buildPrompt({...req,lang},defaults)[0].content,/relations/);
+        assert.equal(parseResults(raw,{...req,lang},defaults)[0].relations,undefined);
+    }
+    const legacy=prefs({langs:{ja:{analyze:['antonyms'],save:[]}}}).langs.ja;
+    assert.deepEqual(legacy.analyze,['relations']);assert.deepEqual(legacy.save,[]);
+});
+
+test('earlier synonyms and antonyms retain their labels and data until edited',()=>{
+    const w=word(),s=w.senses[0];
+    s.antonyms='persist';
+    assert.equal(detailValue('en',s,'relations'),'반의어 persist');
+    s.synonyms='quit';
+    const before=structuredClone(s),combined='유의어 quit / 반의어 persist';
+    assert.equal(detailValue('en',s,'relations'),combined);
+    editDetail('en',s,'relations',combined);
+    assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh[0].senses[0],before);
+    editDetail('en',s,'relations','유의어 abandon');
+    assert.equal(detailValue('en',s,'relations'),'유의어 abandon');
+    assert.ok(!('synonyms' in s)&&!('antonyms' in s));
+    s.antonyms=[];assert.throws(()=>validateWord(w));
+});
+
 test('retired exams cannot be requested or returned from old preferences',()=>{
     const opts={...prefs().langs.en,analyze:['exam'],exams:['수능','TOEFL']};
     assert.deepEqual(prefs({langs:{en:opts}}).langs.en.exams,['TOEFL']);

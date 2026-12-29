@@ -24,7 +24,7 @@ export const sections = {
         text:'같은 언어의 비슷한 표현 하나와 비교해 어감 차이를 설명한다. 번역 반복과 인물 심리 추측은 피한다.'
     },
     details: {
-        title:'선택 학습 정보', revision:2, fields:['register','caution','synonyms','antonyms','pairs','related','extra','origin','family'],
+        title:'선택 학습 정보', revision:2, fields:['register','caution','synonyms','antonyms','pairs','extra','origin','family'],
         text:'부가 정보는 이 뜻에 맞는 것만 쓴다.'
     },
     tags: {

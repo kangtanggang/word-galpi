@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prefs, detect } from '../src/domain/language.js';
+import { prefs, detect, fieldsFor } from '../src/domain/language.js';
 import { wordKey } from '../src/domain/text.js';
-import { appendRow, makeWord, validateWord } from '../src/domain/words.js';
+import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
 import { openPreferences } from '../src/preferences.js';
@@ -209,6 +209,72 @@ test('only enabled fields, main expression ignores level, exams from selected se
     assert.throws(()=>parseResults('bad',req,opts));
     assert.throws(()=>parseResults(JSON.stringify({items:[{...row,sentence:'I gave up never.'}]}),req,opts));
 });
+test('merged field preferences preserve independent analysis and storage choices',async()=>{
+    const io=mock(),s=await openPreferences(io);
+    await s.save(s.cfg);
+    const file=io.data.get(settingsFile),en=file.settings.langs.en,ja=file.settings.langs.ja;
+    en.analyze=['pairs','related','inflection','family','count','origin','usage'];
+    en.save=['inflection','origin'];
+    ja.analyze=['transitivity','related','inflection','type'];ja.save=['related','type'];
+    const snapshot=structuredClone(file);
+    io.writes.length=0;
+    const session=await openPreferences(io);
+    assert.deepEqual(session.cfg.langs.en.analyze,['pairs','family','origin','usage']);
+    assert.deepEqual(session.cfg.langs.en.save,['family','origin']);
+    assert.deepEqual(session.cfg.langs.ja.analyze,['pairs','family','type']);
+    assert.deepEqual(session.cfg.langs.ja.save,['pairs','type']);
+    assert.deepEqual(file,snapshot);assert.deepEqual(io.writes,[]);
+    await session.save({...session.cfg,limit:8});
+    assert.deepEqual((await openPreferences(io)).cfg.langs,session.cfg.langs);
+    assert.equal(fieldsFor('zh').family,'파생어');
+});
+
+test('combined details request useful forms, collocations and etymology only when selected',()=>{
+    for(const lang of ['en','ja','zh']){
+        const opts={...prefs().langs[lang],analyze:['family','pairs','origin']};
+        const system=buildPrompt({...req,lang},opts)[0].content;
+        assert.match(system,/pairs = .*연어.*최대 5개/);
+        assert.match(system,/family = .*파생어.*품사/);
+        assert.match(system,/origin = 어원/);
+        if(lang==='zh')assert.doesNotMatch(system,/불규칙|활용형만|가산|자동사/);
+        if(lang==='en')assert.match(system,/규칙적 변화 생략/);
+        const shape=JSON.parse(system.split('출력 구조 ').pop()).items[0];
+        for(const id of ['inflection','related','count','transitivity'])assert.ok(!(id in shape));
+        assert.doesNotMatch(buildPrompt({...req,lang},{...opts,analyze:[]})[0].content,/pairs =|family =|origin =/);
+    }
+    const opts={...prefs().langs.en,analyze:['pairs','family','origin']};
+    const [item]=parseResults(JSON.stringify({items:[{...row,pairs:'give up hope',family:'given up',origin:'어원 예시'}]}),req,opts);
+    const s=appendRow(makeWord(item),item,'new',prefs(),['origin','family']);
+    assert.equal(s.family,'given up');assert.ok(s.origin);assert.equal(s.pairs,undefined);
+});
+
+test('grammatical labels survive without tag collection and keep the base type with tags',()=>{
+    for(const [lang,pos,type] of [['en','명사 [C]','명사'],['en','명사 [U]','명사'],['en','명사 [C/U]','명사'],['ja','자동사','동사'],['ja','타동사','동사']]){
+        const raw=JSON.stringify({items:[{...row,pos}]});
+        const opts=prefs().langs[lang];
+        const [item]=parseResults(raw,{...req,lang},opts);
+        assert.equal(item.type,type);assert.equal(item.pos,pos);
+        const [untagged]=parseResults(raw,{...req,lang},{...opts,analyze:[]});
+        assert.equal(untagged.type,undefined);assert.equal(untagged.pos,pos);
+    }
+});
+
+test('old v2 details remain intact through display, unrelated edits and backup import',()=>{
+    const w=word(),s=w.senses[0];
+    Object.assign(s,{pos:'명사',count:'[U]',related:'관련',pairs:'연어',inflection:'변화',family:'파생'});
+    const snapshot=structuredClone(s);
+    for(const [id,expected] of [['pos','명사 [U]'],['pairs','관련 / 연어'],['family','변화 / 파생']]){
+        assert.equal(detailValue('en',s,id),expected);
+        editDetail('en',s,id,expected);
+    }
+    assert.deepEqual(s,snapshot);
+    assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh[0].senses[0],snapshot);
+    assert.match(tsv([w]),/명사 \[U\]/);
+    assert.equal(detailValue('ja',{pos:'동사',transitivity:'타동사'},'pos'),'타동사');
+    editDetail('en',s,'pairs','');assert.equal(s.related,undefined);assert.equal(detailValue('en',s,'pairs'),'');
+    s.inflection={};assert.throws(()=>validateWord(w));
+});
+
 test('new meanings are explicit and examples are deduplicated',()=>{
     const w=word();const existing=w.senses[0];
     appendRow(w,{...row,meaning:'그만두다'},existing.id,prefs(),[]);

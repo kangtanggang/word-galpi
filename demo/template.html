@@ -46,7 +46,7 @@ nav{margin:8px 0 14px}nav button{border:0;background:none;padding:6px;color:#526
 const samples=[
     ['The Last Train','Elliot','He <em>lingered</em> by the window, hoping for one more <em>glimpse</em> of her.','그는 그녀를 한 번만 더 볼 수 있기를 바라며 창가를 떠나지 못했다.',[
         ['linger','lingered','동사','한동안 더 머무르다','/ˈlɪŋɡər/','stay는 장소에 계속 있다는 사실에, linger는 떠날 법한 시점이 지나도록 더 머무르는 데 초점이 있어요.','B2'],
-        ['glimpse','glimpse','명사','언뜻 봄, 잠깐 보이는 모습','/ɡlɪmps/','glance가 눈길을 보내는 동작에 가깝다면 glimpse는 짧은 순간 눈에 들어온 모습에 초점을 둬요.','B2']]],
+        ['glimpse','glimpse','명사 [C]','언뜻 봄, 잠깐 보이는 모습','/ɡlɪmps/','glance가 눈길을 보내는 동작에 가깝다면 glimpse는 짧은 순간 눈에 들어온 모습에 초점을 둬요.','B2']]],
     ['駅のホーム','凛','そんなこと、<em>気にしなくても</em>いいよ。','그런 건 신경 쓰지 않아도 돼.',[
         ['気にする','気にしなくても','관용구','신경 쓰다','きにする','気になる는 저절로 마음에 걸리는 쪽에, 気にする는 의식하고 마음을 쓰는 태도에 초점을 둬요.','N3']]],
     ['站台','林','他<em>忍不住</em>笑了出来。','그는 웃음을 참지 못하고 웃음을 터뜨렸다.',[
@@ -83,6 +83,7 @@ const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[curren
         const {focus,context}=JSON.parse(messages.at(-1).content);
         const sample=context.includes('breath')?['','Mira','She tried to catch her breath.','그녀는 숨을 고르려 했다.',[["catch one's breath",'catch her breath','관용구','숨을 고르다','','catch your breath는 호흡을 되찾는 순간을, breathe는 숨을 쉬는 동작을 가리켜요.','B1']]]:samples[current];
         const entries=sample[4].map(([term,form,pos,meaning,reading,nuance,level])=>({term,form,pos,meaning,reading,nuance,level,
+            ...(term==='linger'?{pairs:'linger in the doorway — 문간에서 발길을 떼지 못하다 / linger a little longer — 조금 더 머무르다',family:'lingerer (명사) 오래 머무르는 사람'}:{}),
             translation:sample[3],usage:['행동묘사'],sentence:sample[2].replace(/<\/?em>/g,''),primary:form.toLowerCase().includes(focus.toLowerCase())}));
         if(!entries.some(e=>e.primary))throw Error('체험판에서는 밑줄 친 예시 표현만 선택해 주세요.');
         return {content:JSON.stringify({items:entries.sort((a,b)=>Number(b.primary)-Number(a.primary))})};

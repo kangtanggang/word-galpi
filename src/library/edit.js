@@ -1,7 +1,7 @@
 import { addCards, blank } from '../domain/cards.js';
 import { languages, fieldsFor, detailKeys } from '../domain/language.js';
 import { normalize, uid, splitTags, tagsOf } from '../domain/text.js';
-import { makeWord } from '../domain/words.js';
+import { makeWord, detailValue, editDetail } from '../domain/words.js';
 import { esc, options, check, input } from '../ui/view.js';
 
 export function editWord(a,original){
@@ -17,12 +17,12 @@ export function editWord(a,original){
             ${input('tags','태그 · 쉼표로 구분',tagsOf(w).join(', '))}
             ${w.senses.map((s,i)=>`<section class="sense"><div class="bar"><b>뜻 ${i+1}</b>
             ${w.senses.length>1?'<button class="plain removeSense danger">이 뜻 삭제</button>':''}</div>
-            ${input('meaning'+i,'기본 뜻',s.meaning)}${input('pos'+i,'품사·유형',s.pos)}
+            ${input('meaning'+i,'기본 뜻',s.meaning)}${input('pos'+i,'품사·유형',detailValue(w.lang,s,'pos'))}
             ${s.examples.map((e,j)=>`<details ${j===0?'open':''}><summary>예문 ${j+1} · ${esc(e.form||w.term)}</summary>
             ${['form','sentence','translation','literal','source'].map((id,n)=>input('ex'+i+'-'+j+id,['원문에 나온 형태','원문','번역','직역','화자'][n],e[id],n>0&&n<4)).join('')}
             <button class="plain danger removeEx" data-j="${j}">예문 삭제</button></details>`).join('')}
             <button class="plain addEx">＋ 예문</button>
-            <details><summary>상세 정보 편집</summary>${detailKeys(w.lang).map(id=>input(id+i,fields[id],s[id],id!=='reading')).join('')}</details>
+            <details><summary>상세 정보 편집</summary>${detailKeys(w.lang).map(id=>input(id+i,fields[id],detailValue(w.lang,s,id),id!=='reading')).join('')}</details>
             </section>`).join('')}
             <button class="plain" id="addSense">＋ 새 뜻 추가</button>
             <div class="actions sticky"><button id="back">취소</button><button id="save" class="primary">저장</button></div>${original?'<button class="wide plain danger" id="remove">이 표현 삭제</button>':''}`);
@@ -31,7 +31,7 @@ export function editWord(a,original){
             const allTags=splitTags($('#tags').value);
             w.auto=w.auto.filter(t=>allTags.includes(t));w.tags=allTags.filter(t=>!w.auto.includes(t));
             w.senses.forEach((s,i)=>{
-                for(const id of ['meaning','pos',...detailKeys(w.lang)])s[id]=normalize($('#'+id+i).value);
+                for(const id of ['meaning','pos',...detailKeys(w.lang)])editDetail(w.lang,s,id,$('#'+id+i).value);
                 s.examples.forEach((e,j)=>{
                     for(const id of ['form','sentence','translation','literal','source'])e[id]=normalize($('#ex'+i+'-'+j+id).value);
                 });

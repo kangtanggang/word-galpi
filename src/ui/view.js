@@ -1,3 +1,4 @@
+import { detailValue } from '../domain/words.js';
 import { fieldsFor, detailKeys } from '../domain/language.js';
 
 export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -17,7 +18,11 @@ export function marked(sentence,form){
     return out+esc(sentence.slice(pos));
 }
 export function extras(lang,data){
-    return detailKeys(lang).filter(id=>data[id]).map(id=>`<div class="fact"><b>${fieldsFor(lang)[id]}</b>${esc(data[id])}</div>`).join('');
+    const fields=fieldsFor(lang);
+    return detailKeys(lang).map(id=>{
+        const value=detailValue(lang,data,id);
+        return value?`<div class="fact"><b>${fields[id]}</b>${esc(value)}</div>`:'';
+    }).join('');
 }
 export function exampleHTML(ex){
     return `<div class="excerpt"><div class="example">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;

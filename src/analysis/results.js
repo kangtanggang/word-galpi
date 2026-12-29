@@ -1,4 +1,4 @@
-import { fieldsFor } from '../domain/language.js';
+import { fieldsFor, tagKeys } from '../domain/language.js';
 import { wordKey, unique, splitTags } from '../domain/text.js';
 import { makeWord, appendRow } from '../domain/words.js';
 import { esc, check, input, tags, extras, exampleHTML, tagPicker } from '../ui/view.js';
@@ -22,6 +22,11 @@ export async function results(a,rows,opts){
     const existing=rows.map(r=>previous.get(wordKey(r)));
     const html=rows.map((r,i)=>{
         const old=existing[i];
+        const available=opts.analyze.filter(id=>fields[id]&&r[id]?.length);
+        const keep=id=>check('keep'+i+'_'+id,fields[id],opts.save.includes(id));
+        const tagChoices=available.filter(id=>tagKeys.includes(id));
+        const choices=available.filter(id=>!tagKeys.includes(id)).map(keep).join('')
+            +(tagChoices.length?`<details><summary>자동 태그</summary>${tagChoices.map(keep).join('')}</details>`:'');
         const dup=old?`<label class="destination">이미 저장된 표현 · 저장할 위치
             <select id="dest${i}"><option value="">기존 뜻 또는 새 뜻 선택</option>
             ${old.senses.map((s,j)=>`<option value="${s.id}">${j+1}. ${esc(s.meaning)} · 예문 ${s.examples.length}개</option>`).join('')}
@@ -32,7 +37,7 @@ export async function results(a,rows,opts){
         ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${esc(r.meaning)}</span></summary>
         ${exampleHTML(r)}${extras(lang,r)}${tags([...(r.usage||[]),...(r.exam||[])])}
         ${r.level||r.exam?.length?'<p class="hint">난이도와 시험 관련성은 AI 추정이에요.</p>':''}
-        <details><summary>저장할 정보 선택</summary>${opts.analyze.filter(id=>fields[id]&&r[id]?.length).map(id=>check('keep'+i+'_'+id,fields[id],opts.save.includes(id))).join('')}</details>
+        ${choices?'<details><summary>저장할 정보 선택</summary>'+choices+'</details>':''}
         </details>${dup}</div>`;
     }).join('');
     show(`<div class="bar"><h2>분석한 표현 <small>${rows.length}</small></h2><button class="plain" id="selectAll">전체 선택</button></div>

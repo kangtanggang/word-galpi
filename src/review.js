@@ -1,3 +1,4 @@
+import { detailValue } from './domain/words.js';
 import { kinds, blank, grade } from './domain/cards.js';
 import { key, wordKey } from './domain/text.js';
 import { esc, options, check, input, marked, extras } from './ui/view.js';
@@ -52,7 +53,7 @@ function play(a,queue,typing){
           ${gap?`<details><summary>힌트 보기</summary>${esc(s.meaning)}<p>${esc(ex.translation)}</p></details>`:
             back?esc(ex.translation):`<div class="example">${marked(ex.sentence||'',ex.form||'')}</div>`}
           ${typing?input('typed','내 답'):''}
-          <div id="answer" hidden><hr><h2>${esc(answer)}</h2>
+          <div id="answer" hidden><hr><h2>${esc(answer)}</h2><small>${esc(detailValue(w.lang,s,'pos'))}</small>
           <p class="hint" id="comparison"></p>
           ${gap?`<p class="term">${esc(w.term)}</p>${esc(s.meaning)}`:''}
           ${(gap||back)&&ex.sentence?`<p class="example">${marked(ex.sentence,ex.form)}</p>`:''}

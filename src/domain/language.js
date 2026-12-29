@@ -7,23 +7,37 @@ export const levels={
 export const exams={en:['TOEIC','TOEFL','IELTS','TEPS','GRE','수능'],ja:['JLPT','JPT','EJU'],zh:['HSK','HSKK','BCT']};
 export const situations='일상회화 문어체 격식체 감정묘사 행동묘사 외모묘사 대화 연애 갈등 전투 판타지 고어 속어 비속어 성적표현'.split(' ');
 export const types='명사 대명사 동사 형용사 부사 전치사 조사 접속사 감탄사 숙어 구동사 관용구 연어 성어 의성어 의태어 기타'.split(' ');
+const tagFields={level:'난이도 태그',type:'어휘 유형 태그',usage:'사용 상황 태그',exam:'시험 관련 태그'};
+export const tagKeys=Object.keys(tagFields);
 export const optional={
     reading:'발음', translation:'원문 번역',literal:'직역',nuance:'어휘의 뉘앙스',register:'격식·말투',caution:'사용 시 주의점',
-    synonyms:'유의어',antonyms:'반의어',pairs:'연어',related:'관련 표현',extra:'추가 예문',origin:'어원',family:'파생어',
-    level:'난이도 태그',type:'어휘 유형 태그',usage:'사용 상황 태그',exam:'시험 관련 태그'
+    synonyms:'유의어',antonyms:'반의어',pairs:'함께 쓰이는 표현',extra:'추가 예문',origin:'어원',family:'파생어',
+    ...tagFields
 };
 export const languageFields={
-    en:{inflection:'변화형',count:'가산성'},
-    ja:{romaji:'로마자',inflection:'활용형',transitivity:'자동사·타동사',honorific:'경어'},
+    en:{family:'변화형·파생어'},
+    ja:{family:'활용형·파생어',romaji:'로마자',honorific:'경어'},
     zh:{variants:'간체·번체',classifier:'양사',separable:'이합사',polyphone:'다른 독음'}
 };
 export const fieldsFor=lang=>({...optional,...languageFields[lang],reading:{en:'IPA 발음',ja:'후리가나',zh:'성조 포함 병음'}[lang]});
-export const detailKeys=lang=>Object.keys(fieldsFor(lang)).filter(id=>!['translation','literal','level','type','usage','exam'].includes(id));
+const nonDetails=['translation','literal',...tagKeys];
+export const detailKeys=lang=>Object.keys(fieldsFor(lang)).filter(id=>!nonDetails.includes(id));
+
+// Combine each column independently. Reading existing preferences never writes them to disk.
+function mergedOptions(ids){
+    if(!Array.isArray(ids))return ids;
+    const current=ids.filter(id=>id!=='count'&&id!=='transitivity')
+        .map(id=>id==='related'?'pairs':id==='inflection'?'family':id);
+    return [...new Set(current)];
+}
 
 export function prefs(input={}) {
     const defaults=['reading','translation','nuance','register','caution','level','type','usage'];
     const langs={};
-    for(const l of Object.keys(languages))langs[l]={level:'',analyze:[...defaults],save:[...defaults],exams:[...exams[l]],prompt:'',...input.langs?.[l]};
+    for(const l of Object.keys(languages)){
+        const opts={level:'',analyze:defaults,save:defaults,exams:[...exams[l]],prompt:'',...input.langs?.[l]};
+        langs[l]={...opts,analyze:mergedOptions(opts.analyze),save:mergedOptions(opts.save)};
+    }
     return {enabled:true,profile:'',mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false, ...input,langs};
 }
 

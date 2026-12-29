@@ -122,6 +122,16 @@ button.tag{border:1px solid var(--line);margin:0}
 .prefrow,.rating{display:grid;align-items:center;justify-items:center;gap:5px}
 .prefrow{grid-template-columns:1fr 52px 52px;min-height:39px;font-size:14px;border-bottom:1px solid var(--line)}
 .prefrow>:first-child{justify-self:start}
+.prefHead{position:sticky;top:0;background:var(--paper);z-index:1;border-color:var(--rule)}
+.fieldRows input,.fieldRows button{scroll-margin:45px 0 68px}
+.prefrow input[type=checkbox]{outline-offset:4px}
+#tagToggle{padding-inline:0;width:100%;justify-content:flex-start}
+#tagToggle::before{content:'▸';width:12px}
+#tagToggle[aria-expanded=true]::before{content:'▾'}
+#autoTags{padding-left:18px;border-left:2px solid var(--line)}
+#exams{padding:8px 0 12px;border-bottom:1px solid var(--line)}
+#exams .check{gap:8px}
+.prefrow input[type=checkbox]:disabled{cursor:default}
 .rating{grid-template-columns:repeat(4,1fr);margin-top:15px}
 .rating button{width:100%;display:flex;flex-direction:column;padding:8px 2px;gap:2px;font-size:14px}
 .rating small{font-family:inherit;font-weight:400}

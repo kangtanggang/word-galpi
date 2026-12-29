@@ -1,6 +1,32 @@
 import { kinds, addCards, blank } from './cards.js';
-import { languages, detailKeys } from './language.js';
-import { key, uid, unique } from './text.js';
+import { languages, detailKeys, tagKeys } from './language.js';
+import { key, uid, unique, normalize } from './text.js';
+
+// Read legacy galpi-v2 fields without changing the record during review or export.
+const legacyKeys=['related','inflection','count','transitivity'];
+function previousKey(lang,id){
+    if(id==='pos')return lang==='en'?'count':lang==='ja'?'transitivity':null;
+    if(id==='pairs')return 'related';
+    if(id==='family'&&lang!=='zh')return 'inflection';
+    return null;
+}
+export function detailValue(lang,sense,id){
+    const key=previousKey(lang,id);
+    const value=sense[id]||'',old=key&&sense[key];
+    if(!old||value===old)return value;
+    if(key==='count'){
+        const label=old.replace(/^\[(.+)\]$/,'$1');
+        return value.includes('['+label+']')?value:(value+' ['+label+']').trim();
+    }
+    if(key==='transitivity')return value==='동사'||!value?old:value+' · '+old;
+    return [...new Set([old,value].filter(Boolean))].join(' / ');
+}
+export function editDetail(lang,sense,id,text){
+    if(normalize(detailValue(lang,sense,id))===normalize(text))return;
+    const old=previousKey(lang,id);
+    if(old)delete sense[old];
+    sense[id]=normalize(text);
+}
 
 export function makeWord(row) {
     return {id:uid(),term:row.term,lang:row.lang,star:false,added:Date.now(),tags:[],auto:[],senses:[]};
@@ -17,7 +43,7 @@ export function appendRow(w,row,destination,settings,keep,tags=[]) {
         sense.examples.push({id:uid(),form:row.form,sentence:row.sentence,source:row.source||'',
             translation:keep.includes('translation')?row.translation||'':'',literal:keep.includes('literal')?row.literal||'':''});
     }
-    const auto=['level','type','exam','usage'].filter(id=>keep.includes(id)).flatMap(id=>row[id]||[]);
+    const auto=tagKeys.filter(id=>keep.includes(id)).flatMap(id=>row[id]||[]);
     w.auto=unique([...w.auto,...auto]);
     w.tags=unique([...w.tags,...tags]);
     if(settings.study&&settings.auto)addCards(sense,settings.types);
@@ -36,7 +62,7 @@ export function validateWord(w) {
         for(const ex of s.examples)if(!validId(ex?.id)||![ex.form,ex.sentence,ex.translation,ex.literal,ex.source].every(str))invalid();
         for(const card of s.cards)if(!Object.hasOwn(kinds,card.type)||!Number.isFinite(card.due)||!Number.isFinite(card.interval)
             ||(card.type==='gap'&&!s.examples.some(ex=>ex.id===card.ref&&blank(ex)!==null)))invalid();
-        for(const id of detailKeys(w.lang))if(s[id]!=null&&!str(s[id]))invalid();
+        for(const id of [...detailKeys(w.lang),...legacyKeys])if(s[id]!=null&&!str(s[id]))invalid();
     }
     return w;
 }

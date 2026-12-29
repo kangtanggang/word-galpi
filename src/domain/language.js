@@ -38,10 +38,11 @@ function mergedOptions(ids){
 }
 
 export function prefs(input={}) {
-    const defaults=['reading','translation','nuance','level','type','usage'];
+    const defaultSave=['reading','translation','nuance','level','type','usage'];
+    const defaultAnalyze=[...defaultSave,'pairs','origin'];
     const langs={};
     for(const l of Object.keys(languages)){
-        const opts={level:'',analyze:defaults,save:defaults,exams:[...exams[l]],prompt:'',...input.langs?.[l]};
+        const opts={level:'',analyze:defaultAnalyze,save:defaultSave,exams:[...exams[l]],prompt:'',...input.langs?.[l]};
         if(Array.isArray(opts.exams)&&opts.exams.every(name=>typeof name==='string'))opts.exams=selectedExams(l,opts.exams);
         langs[l]={...opts,analyze:mergedOptions(opts.analyze),save:mergedOptions(opts.save)};
     }

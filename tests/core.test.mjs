@@ -308,6 +308,32 @@ test('merged field preferences preserve independent analysis and storage choices
     assert.equal(fieldsFor('zh').family,'파생어');
 });
 
+test('all languages request pairs and origin by default but keep them only when chosen',()=>{
+    const cfg=prefs();
+    for(const [lang,opts] of Object.entries(cfg.langs)){
+        assert.deepEqual(opts.analyze.filter(k=>!opts.save.includes(k)),['pairs','origin']);
+        for(const preset of [original,builtIn]){
+            const system=buildPrompt({...req,lang},{...opts,...preset})[0].content;
+            assert.match(system,/pairs = /);
+            assert.match(system,/origin = /);
+        }
+        const raw=JSON.stringify({items:[{...row,pairs:'예시 표현',origin:'어원 설명'}]});
+        const [item]=parseResults(raw,{...req,lang},opts);
+        for(const id of ['pairs','origin']){
+            assert.ok(item[id]);
+            const saved=appendRow(makeWord(item),item,'new',cfg,opts.save);
+            assert.equal(saved[id],undefined);
+            const chosen=appendRow(makeWord(item),item,'new',cfg,[...opts.save,id]);
+            assert.equal(chosen[id],item[id]);
+            assert.equal(chosen[id==='pairs'?'origin':'pairs'],undefined);
+        }
+    }
+    const existing=prefs({langs:{en:{analyze:[],save:[]},ja:{analyze:['origin'],save:['origin']}}});
+    assert.deepEqual(existing.langs.en.analyze,[]);
+    assert.deepEqual(existing.langs.ja.analyze,['origin']);
+    assert.deepEqual(existing.langs.ja.save,['origin']);
+});
+
 test('combined details request useful forms, collocations and etymology only when selected',()=>{
     for(const lang of ['en','ja','zh']){
         const opts={...prefs().langs[lang],analyze:['family','pairs','origin']};

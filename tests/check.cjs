@@ -30,6 +30,7 @@ try{
     assert.match(await loc('.result').nth(1).textContent(),/명사 · 셀 수 있음/);
     assert.equal(await loc('#keep0_usage').isVisible(),false);
     await loc('.result').first().getByText('저장할 정보 선택',{exact:true}).click();
+    assert.equal(await loc('#keep0_pairs').isChecked(),false);
     await loc('.result').first().getByText('자동 태그',{exact:true}).click();
     assert.equal(await loc('#keep0_usage').isChecked(),true);
     await click('#keep0_usage');
@@ -56,6 +57,7 @@ try{
     const backup=await (await dl).path();
     const data=JSON.parse(fs.readFileSync(backup,'utf8'));
     assert.equal(data.words.length,2);
+    assert.equal(data.words.find(w=>w.term==='linger').senses[0].pairs,undefined);
     const glimpse=data.words.find(w=>w.term==='glimpse');
     assert.equal(glimpse.senses[0].pos,'명사 · 셀 수 있음');
     assert.ok(glimpse.auto.includes('명사'));
@@ -74,6 +76,10 @@ try{
     await page.setViewportSize({...viewport,height:1700});
     for(const [lang,rows] of [['ja',11],['zh',11],['en',10]]){
         await loc('#lang').selectOption(lang);
+        for(const id of ['pairs','origin']){
+            assert.equal(await loc('#ask-'+id).isChecked(),true);
+            assert.equal(await loc('#save-'+id).isChecked(),false);
+        }
         assert.equal(await loc('.fieldRows > .prefrow:not(.prefHead)').count(),rows);
         assert.equal(await loc('#ask-synonyms,#save-synonyms,#ask-antonyms,#save-antonyms').count(),0);
         assert.equal(await loc('#ask-classifier,#ask-separable,#ask-polyphone').count(),0);
@@ -94,8 +100,8 @@ try{
     assert.equal(await loc('#ask-family').getAttribute('aria-label'),'변화형·파생어 분석');
     assert.equal(await loc('#tagCount').textContent(),'3/4');
     assert.equal(await loc('#autoTags').isVisible(),false);
-    await click('#ask-origin');await click('#save-origin');
-    await click('#ask-pairs');await click('#ask-family');await click('#save-family');
+    await click('#save-origin');
+    await click('#ask-family');await click('#save-family');
     await loc('.fieldRows').evaluate(el=>el.scrollIntoView({block:'start'}));
     await shot('fields');
     await click('#ask-tags');

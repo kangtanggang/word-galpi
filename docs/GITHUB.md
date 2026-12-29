@@ -10,9 +10,9 @@
 
 아래 요청과 함께 원하는 작업을 적어 주세요.
 
-> https://github.com/tong-KKang/word-galpi 의 main 브랜치를 기준으로 작업해 줘. 먼저 AGENTS.md와 HANDOFF.md를 읽고 기준 커밋을 알려줘. 기존 변경을 보존하고, 작업 후 검증한 내용과 남은 과제를 인계서에 정리해 줘. 별도 요청 전에는 GitHub에 올리지 마.
+> https://github.com/tong-KKang/word-galpi 의 main 브랜치를 기준으로 작업해 줘. 먼저 AGENTS.md와 docs/HANDOFF.md를 읽고 기준 커밋을 알려줘. 기존 변경을 보존하고, 작업 후 검증한 내용과 남은 과제를 인계서에 정리해 줘. 별도 요청 전에는 GitHub에 올리지 마.
 
-- 파일을 열 수 있는 AI에는 [작업 지침](../AGENTS.md)과 [인계서](../HANDOFF.md)를 직접 연결할 수도 있습니다. 링크만으로는 AI에 쓰기 권한이 생기지 않습니다.
+- 파일을 열 수 있는 AI에는 [작업 지침](../AGENTS.md)과 [인계서](HANDOFF.md)를 직접 연결할 수도 있습니다. 링크만으로는 AI에 쓰기 권한이 생기지 않습니다.
 - GitHub를 읽지 못하면 **소스 ZIP**을 첨부하세요. 설치 ZIP에는 인계서와 테스트가 빠져 있습니다.
 - GitHub 링크에는 아직 푸시하지 않은 로컬 작업이 보이지 않습니다. 같은 버전 번호로 여러 번 수정했을 수 있으므로 재현이 필요하면 커밋 번호도 함께 전달하세요.
 
@@ -39,11 +39,17 @@ git log --oneline --left-right HEAD...origin/main
 
 `main`에서 작업 중이고 미커밋 변경이 없으면 `git pull --ff-only origin main`으로 최신 내용을 받습니다. 이력이 갈라져 실패하면 양쪽 커밋을 확인하고 병합 방법을 정하세요. 게시할 때는 `git log --oneline origin/main..HEAD`로 검토하고 `git push origin main`을 실행합니다.
 
+## 커밋과 버전 기록
+
+커밋 첫 줄에는 `공개 저장소 안내 정리`처럼 핵심 변경 하나를 짧게 적습니다. 한 줄을 비우고 본문에 이유, 세부 변경과 검증 결과를 적습니다. GitHub Desktop에서는 **Summary**에 제목을, **Description**에 본문을 씁니다.
+
+[버전 관리 기준](DEVELOPMENT.md)에 따라 버전을 올리면 [변경 이력](CHANGELOG.md)에 해당 버전의 내용을 모읍니다. 설치 ZIP을 검증한 커밋에는 `v1.1.0`처럼 제품 버전 앞에 `v`를 붙여 태그를 지정합니다. 기존 태그는 유지합니다. 원격 태그 푸시와 GitHub Release 게시 여부는 따로 결정합니다.
+
 ## 용도별 파일과 복원
 
 | 목적 | 준비할 파일 |
 |---|---|
-| 설치 | `npm run pack:extension`으로 만든 `dist/word-galpi-1.0.0.zip` |
+| 설치 | `npm run pack:extension`으로 만든 `dist/word-galpi-1.1.0.zip` |
 | 개발 인계 | 문서, 테스트와 소스가 들어 있는 소스 ZIP |
 | Git 이력 보관 | 로컬 main과 태그를 담은 Git 번들 |
 | 개인 단어장과 설정 이전 | [사용법](USAGE.md)에 따라 단어장 JSON과 설정 파일 두 개를 따로 백업 |

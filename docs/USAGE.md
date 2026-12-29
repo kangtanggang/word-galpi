@@ -1,4 +1,4 @@
-# 갈피 1.0.0 · SillyTavern 외국어 단어장
+# 갈피 1.1.0 · SillyTavern 외국어 단어장
 
 채팅에서 영어·일본어·중국어 원문을 선택하고 한국어로 풀이를 확인합니다. 공부할 표현만 골라 원문과 함께 저장합니다. PC와 모바일은 같은 SillyTavern 서버의 같은 계정으로 접속하면 단어장을 공유합니다.
 
@@ -30,7 +30,7 @@
 
 이미 주소로 설치했다면 이 단계는 건너뛰세요. 설치 ZIP이 필요하면 GitHub에 로그인한 뒤 [자동 검사 목록](https://github.com/tong-KKang/word-galpi/actions/workflows/check.yml)에서 원하는 `main` 커밋의 성공한 실행을 엽니다. **Artifacts → word-galpi-build**를 내려받아 압축을 풀면 설치 ZIP과 체험판이 나옵니다. 보관 기간은 7일입니다.
 
-1. 안쪽의 `word-galpi-1.0.0.zip`을 풉니다. `manifest.json`, `index.js`, `src/`가 함께 있는 `word-galpi` 폴더를 찾습니다.
+1. 안쪽의 `word-galpi-1.1.0.zip`을 풉니다. `manifest.json`, `index.js`, `src/`가 함께 있는 `word-galpi` 폴더를 찾습니다.
 2. 서버의 `data/<사용자 핸들>/extensions/` 아래에 폴더를 통째로 넣습니다. 기본 계정이라면 `SillyTavern/data/default-user/extensions/word-galpi/manifest.json`이 있어야 합니다. 호스팅과 Docker에서는 서버의 영구 데이터 경로를 확인하세요.
 3. 새로고침 후 위의 3~4단계를 따릅니다. 목록에 보이지 않으면 폴더가 두 겹인지 확인하고 서버를 다시 시작하세요.
 

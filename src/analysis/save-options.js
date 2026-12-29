@@ -6,7 +6,7 @@ export function learningInfo(row,item,index){
     const fields=fieldsFor(row.lang);
     const {available,optional,keep}=item;
     const action=id=>optional.includes(id)
-        ?`<button type="button" class="addInfo" data-field="${id}" aria-label="${esc(fields[id])} 저장 선택"></button>`:'';
+        ?`<label class="addInfo"><input type="checkbox" data-field="${id}" aria-label="${esc(fields[id])} 저장"><span>저장</span></label>`:'';
     const choice=id=>check('keep'+index+'_'+id,fields[id],keep.has(id));
     const tagChoices=available.filter(id=>tagKeys.includes(id));
     const choices=available.filter(id=>!tagKeys.includes(id)).map(choice).join('')
@@ -24,27 +24,21 @@ export function learningInfo(row,item,index){
 // Both controls edit the same draft. The final save button is the only writer.
 export function bindSaveOptions(el,index,row,item,word,include){
     const controls=item.available.map(id=>{
-        const box=el.querySelector('#keep'+index+'_'+id);
-        const button=el.querySelector('[data-field="'+id+'"]');
+        const inputs=el.querySelectorAll('#keep'+index+'_'+id+', [data-field="'+id+'"]');
         function sync(enabled){
-            box.disabled=!enabled;
-            box.checked=enabled&&item.keep.has(id);
-            if(button){
-                button.disabled=!enabled;
-                button.textContent=box.checked?'✓ 선택됨':'＋ 저장';
-                button.setAttribute('aria-pressed',String(box.checked));
+            for(const input of inputs){
+                input.disabled=!enabled;
+                input.checked=enabled&&item.keep.has(id);
             }
         }
-        function choose(on){
-            if(box.disabled)return;
-            if(on){
+        for(const input of inputs)input.onchange=()=>{
+            if(input.disabled)return;
+            if(input.checked){
                 item.keep.add(id);
                 include();
             }else item.keep.delete(id);
             sync(true);
-        }
-        box.onchange=()=>choose(box.checked);
-        if(button)button.onclick=()=>choose(!box.checked);
+        };
         return {id,sync};
     });
     // Preserve temporarily unavailable choices when switching back to a new sense.

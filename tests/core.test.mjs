@@ -49,7 +49,7 @@ test('inline choices cover only analyzed values outside the saved defaults',()=>
         const [item]=rememberAnalysis([data],opts).items;
         const html=learningInfo(data,item,0);
         for(const key of ['origin','translation','literal','type','level','exam','usage']){
-            assert.ok(html.includes('data-field="'+key+'"'));
+            assert.ok(html.includes('type="checkbox" data-field="'+key+'"'));
         }
         assert.doesNotMatch(html,/data-field="(reading|pairs|nuance)"|<script>/);
         assert.ok(html.includes('keep0_nuance'));

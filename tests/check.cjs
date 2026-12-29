@@ -31,12 +31,19 @@ try{
     assert.equal(await loc('#keep0_usage').isVisible(),false);
     const addPairs=i=>loc('.result').nth(i).locator('[data-field="pairs"]');
     assert.equal(await loc('.result [data-field="nuance"]').count(),0);
-    assert.equal(await addPairs(0).textContent(),'＋ 저장');
-    await addPairs(0).click();
+    const pairLabel=addPairs(0).locator('..');
+    assert.equal(await pairLabel.textContent(),'저장');
+    assert.equal(await addPairs(0).isChecked(),false);
+    const labelSize=()=>pairLabel.evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+    const before=await labelSize();
+    const text=pairLabel.locator('span');
+    if(mobile)await text.tap();else await text.click();
+    assert.equal(await addPairs(0).isChecked(),true);
+    assert.deepEqual(await labelSize(),before);
     assert.equal(await loc('#keep0_pairs').isChecked(),true);
     await loc('.result').first().getByText('저장 항목 변경',{exact:true}).click();
     await click('#keep0_pairs');
-    assert.equal(await addPairs(0).getAttribute('aria-pressed'),'false');
+    assert.equal(await addPairs(0).isChecked(),false);
     assert.equal(await loc('#keep0_pairs').isChecked(),false);
     await loc('.result').first().getByText('자동 태그',{exact:true}).click();
     assert.equal(await loc('#keep0_usage').isChecked(),true);
@@ -46,7 +53,7 @@ try{
     await addPairs(1).click();
     assert.equal(await loc('#pick1').isChecked(),true);
     assert.equal(await loc('#save').textContent(),'선택한 2개 저장');
-    assert.equal(await addPairs(1).textContent(),'✓ 선택됨');
+    assert.equal(await addPairs(1).isChecked(),true);
     await addPairs(1).evaluate(el=>el.scrollIntoView({block:'center'}));
     await shot('save-choice');
     await addPairs(1).click();
@@ -73,7 +80,7 @@ try{
     assert.equal(await loc('#pick0').isChecked(),false);
     assert.equal(await loc('#dest0').inputValue(),'');
     assert.equal(await loc('#dest1').count(),0);
-    assert.equal(await addPairs(1).getAttribute('aria-pressed'),'true');
+    assert.equal(await addPairs(1).isChecked(),true);
     await click('#pick1');
     await click('#save');await click('#read');
     // A failed request must not replace the two previous rows.
@@ -88,7 +95,7 @@ try{
     assert.equal(await loc('#recent').count(),0);
     await click('#close');
     await click('#preview');await click('#analyze');
-    assert.equal(await addPairs(0).getAttribute('aria-pressed'),'false');
+    assert.equal(await addPairs(0).isChecked(),false);
     await addPairs(0).click();
     await loc('#dest0').selectOption({index:1});
     const targetSense=await loc('#dest0').inputValue();
@@ -97,7 +104,7 @@ try{
     assert.equal(await loc('#keep0_translation').isDisabled(),true);
     assert.equal(await loc('#keep0_usage').isEnabled(),true);
     await loc('#dest0').selectOption('new');
-    assert.equal(await addPairs(0).getAttribute('aria-pressed'),'true');
+    assert.equal(await addPairs(0).isChecked(),true);
     assert.equal(await loc('#keep0_translation').isEnabled(),true);
     await loc('#dest0').selectOption(targetSense);
     await click('#library');await click('#recent');

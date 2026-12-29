@@ -2,7 +2,7 @@
 
 SillyTavern에서 영어·일본어·중국어 표현을 골라 한국어로 이해하고, 읽던 문장으로 다시 공부하는 단어장입니다.
 
-[설치와 사용법](USAGE.md) · [1.2.6 변경 이력](CHANGELOG.md) · [추후 계획](ROADMAP.md) · [개발 인계서](HANDOFF.md)
+[설치와 사용법](USAGE.md) · [1.2.7 변경 이력](CHANGELOG.md) · [추후 계획](ROADMAP.md) · [개발 인계서](HANDOFF.md)
 
 | 분석 전 확인 | 어휘와 뉘앙스 | 내 단어장 |
 |:---:|:---:|:---:|

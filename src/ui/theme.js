@@ -132,6 +132,10 @@ button.tag{border:1px solid var(--line);margin:0}
 #exams{padding:8px 0 12px;border-bottom:1px solid var(--line)}
 #exams .check{gap:8px}
 .prefrow input[type=checkbox]:disabled{cursor:default}
+#studyFields{border:0;padding:0;margin:0;min-width:0}
+#studyFields:disabled,#limit:disabled{opacity:.55}
+#studyFields:disabled .check,#studyFields input:disabled,#limit:disabled{cursor:not-allowed}
+#instructions[aria-invalid=true]{border-color:currentColor}
 .rating{grid-template-columns:repeat(4,1fr);margin-top:15px}
 .rating button{width:100%;display:flex;flex-direction:column;padding:8px 2px;gap:2px;font-size:14px}
 .rating small{font-family:inherit;font-weight:400}

@@ -14,6 +14,7 @@ const samples = {
 export function promptEditor(a, langs, initialLanguage) {
     const {$,all,guard,status,cfg}=a;
     const book=structuredClone(cfg.prompts ?? {active:0,items:[]});
+    const initial=JSON.stringify(book);
     let tab='common';
     const panel=$('#promptPanel');
     panel.innerHTML=`
@@ -162,5 +163,5 @@ export function promptEditor(a, langs, initialLanguage) {
         status('새 프리셋으로 가져왔어요. 내용을 확인한 뒤 설정을 저장하세요.');
     });
     render();
-    return {preview,value:()=>validateBook(book)};
+    return {preview,value:()=>validateBook(book),changed:()=>JSON.stringify(book)!==initial};
 }

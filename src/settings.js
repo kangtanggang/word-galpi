@@ -1,7 +1,11 @@
 import { profiles } from './analysis/profiles.js';
 import { kinds } from './domain/cards.js';
 import { languages, exams, levels, fieldsFor, tagKeys, modes, ranges } from './domain/language.js';
-import { esc, options, choices, check, input } from './ui/view.js';
+import { esc, options, choices, check } from './ui/view.js';
+
+const instructionLimit=3000;
+const lengthOf=text=>Array.from(text).length;
+const validLimit=value=>value!==''&&Number.isSafeInteger(+value)&&+value>=0;
 
 export function showSettings(a){
     const {$,cfg,show,guard,persist,status}=a;
@@ -18,17 +22,18 @@ export function showSettings(a){
         <label>기본 연결 프로필<select id="profile"><option value="">현재 선택된 프로필</option>${missingProfile?`<option selected value="${esc(cfg.profile)}">이 기기에 없는 프로필</option>`:''}${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),cfg.profile)}</select></label>
         <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
         <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
-        <label>추가 추천 개수 · 0은 제한 없음<input type="number" min="0" step="1" id="limit" value="${esc(cfg.limit)}"></label>
+        <label>추가 추천 개수 · <span id="limitHint"></span><input type="number" min="0" step="1" id="limit" value="${esc(cfg.limit)}"></label>
         <details open><summary>언어별 분석 설정</summary>
         <div class="two"><label>언어<select id="lang">${options(languages,'en')}</select></label><label>내 어휘력<select id="level"></select></label></div>
         <p class="hint">직접 고른 표현은 항상 포함해요. 그 외에는 내 수준보다 어려운 표현을 추천해요.</p>
         <div id="fields"></div></details>
         <details id="studyOpts"><summary>복습 설정</summary>
         ${check('study','자체 복습 사용',cfg.study)}
+        <fieldset id="studyFields" aria-label="복습 세부 설정">
         ${check('auto','표현 저장 시 복습 카드 자동 생성',cfg.auto)}
         <div class="tagrow">${Object.entries(kinds).map(([k,v])=>check('card'+k,v,cfg.types.includes(k))).join('')}</div>
         ${check('typing','답 직접 입력란 표시',cfg.typing)}
-        <p class="hint">기존 카드는 유지돼요. 직접 입력한 답은 원문과 비교해 스스로 평가하세요.</p></details>
+        <p class="hint">기존 카드는 유지돼요. 직접 입력한 답은 원문과 비교해 스스로 평가하세요.</p></fieldset></details>
         </section>
         <section id="promptPanel" hidden></section>
         <div class="actions sticky"><button class="primary" id="apply">설정 저장</button></div>`,'settings');
@@ -53,11 +58,20 @@ export function showSettings(a){
     });
     function limitRange(){
         const min=Math.max(0,+$('#mode').value-1);
+        const limit=$('#limit');
+        limit.disabled=$('#mode').value==='0';
+        $('#limitHint').textContent=limit.disabled?'문장·문단 분석에서 사용':'0은 제한 없음';
+        if(limit.disabled&&!validLimit(limit.value))limit.value=cfg.limit;
         for(const item of $('#range').options)item.disabled=+item.value<min;
         if(+$('#range').value<min)$('#range').value=min;
     }
     $('#mode').onchange=limitRange;
     limitRange();
+    function syncStudy(){
+        $('#studyFields').disabled=!$('#study').checked;
+    }
+    $('#study').onchange=syncStudy;
+    syncStudy();
     function render(){
         const l=draft[current],fields=fieldsFor(current);
         const keys=Object.keys(fields);
@@ -77,7 +91,21 @@ export function showSettings(a){
             <div id="exams" hidden><div class="two">${exams[current].map((name,i)=>check('exam'+i,name,l.exams.includes(name))).join('')}</div>
             <p class="hint">시험 관련성은 AI 추정이며 실제 출제 빈도와 다를 수 있어요.</p></div>
           </div></div>
-          ${input('instructions','추가 분석 지시 · 모든 프리셋에 공통 적용',l.prompt,true)}`;
+          <label><span class="bar"><span>추가 분석 지시 · ${languages[current]} 프리셋 공통</span>
+            <small id="instructionCount"></small></span>
+            <textarea id="instructions" rows="2" aria-describedby="instructionCount" placeholder="예) 비슷한 표현의 차이를 한 문장으로 설명해 줘."></textarea></label>`;
+        const instructions=$('#instructions'),count=$('#instructionCount');
+        instructions.value=l.prompt;
+        function updateCount(){
+            const length=lengthOf(instructions.value);
+            const over=length>instructionLimit;
+            if(!over&&instructions.getAttribute('aria-invalid')==='true')status('');
+            count.textContent=length+' / '+instructionLimit+'자'+(over?' · '+(length-instructionLimit)+'자 초과':'');
+            count.classList.toggle('error',over);
+            instructions.setAttribute('aria-invalid',String(over));
+        }
+        instructions.oninput=updateCount;
+        updateCount();
         const ask=k=>$('#ask-'+k),save=k=>$('#save-'+k);
         const panel=$('#autoTags'),toggle=$('#tagToggle');
         toggle.onclick=()=>{
@@ -127,21 +155,47 @@ export function showSettings(a){
     function read(){
         const keys=Object.keys(fieldsFor(current));
         draft[current]={level:$('#level').value,analyze:keys.filter(k=>$('#ask-'+k).checked),save:keys.filter(k=>$('#save-'+k).checked),
-            exams:exams[current].filter((_,i)=>$('#exam'+i).checked),prompt:$('#instructions').value.trim().slice(0,3000)};
+            exams:exams[current].filter((_,i)=>$('#exam'+i).checked),prompt:$('#instructions').value};
     }
     $('#lang').onchange=()=>{read();current=$('#lang').value;render();};
     render();
+    function controls(){
+        const types=Object.keys(kinds).filter(k=>$('#card'+k).checked);
+        const next={limit:$('#limit').value,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types};
+        for(const id of ['enabled','study','auto','typing'])next[id]=$('#'+id).checked;
+        return next;
+    }
+    // Compare only on exit. Language and tab switches can reorder the same choices.
+    function snapshot(){
+        read();
+        const langs=Object.values(draft).map(l=>[l.level,l.prompt,[...l.analyze].sort(),[...l.save].sort(),[...l.exams].sort()]);
+        return JSON.stringify([controls(),langs]);
+    }
+    const initial=snapshot();
+    a.watchChanges(()=>snapshot()!==initial||editor?.changed());
     $('#apply').onclick=guard(async()=>{
         read();
-        const types=Object.keys(kinds).filter(k=>$('#card'+k).checked);
-        const limit=Number($('#limit').value);
-        if(!$('#limit').value||!Number.isSafeInteger(limit)||limit<0)throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
-        if($('#auto').checked&&$('#study').checked&&!types.length)throw Error('자동 생성할 카드 유형을 하나 이상 고르세요.');
-        const next={...cfg,langs:draft,limit,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types};
+        const values=controls();
+        const limit=Number(values.limit);
+        if(!validLimit(values.limit))throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
+        if(values.auto&&values.study&&!values.types.length)throw Error('자동 생성할 카드 유형을 하나 이상 고르세요.');
+        const langs=structuredClone(draft);
+        for(const [lang,opts] of Object.entries(langs)){
+            if(lengthOf(opts.prompt)>instructionLimit){
+                switchTab(false);
+                $('#lang').value=current=lang;
+                $('#fields').closest('details').open=true;
+                render();
+                $('#instructions').scrollIntoView({block:'center'});
+                throw Error(languages[lang]+' 추가 분석 지시를 '+instructionLimit+'자 이내로 줄여 주세요.');
+            }
+            opts.prompt=opts.prompt.trim();
+        }
+        const next={...cfg,...values,langs,limit};
         if(editor)next.prompts=editor.value();
-        for(const id of ['enabled','study','auto','typing'])next[id]=$('#'+id).checked;
         status('설정을 저장하고 있어요…');
         await persist(next);
+        a.watchChanges();
         if(a.selection)await a.lookup();
         else await a.library();
         status('설정을 저장했어요.');

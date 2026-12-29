@@ -25,6 +25,20 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         sync(cfg.enabled);
     }
     let busy=false, saving=false;
+    let hasChanges;
+    function warnUnload(event){
+        if(!hasChanges?.())return;
+        event.preventDefault();
+        event.returnValue=true;
+    }
+    function watchChanges(check){
+        if(hasChanges)window.removeEventListener('beforeunload',warnUnload);
+        hasChanges=check;
+        if(check)window.addEventListener('beforeunload',warnUnload);
+    }
+    function canLeave(){
+        return !hasChanges?.()||confirm('저장하지 않은 설정이 있어요. 변경 사항을 버리고 나갈까요?\n취소를 누르면 계속 편집할 수 있어요.');
+    }
     function status(msg,bad=false){
         const el=dialog.querySelector('.status');
         if(!el)return;
@@ -56,6 +70,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
     }
     function show(html,highlight=''){
         if(controller.signal.aborted)return;
+        watchChanges();
         const date=new Date();
         const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join(' / ');
         dialog.innerHTML=`<div class="rings" aria-hidden="true"></div>
@@ -63,9 +78,9 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         <div class="row"><button id="library" class="plain ${highlight==='library'?'on':''}">단어장</button><button class="plain ${highlight==='settings'?'on':''}" id="settings">설정</button>
         <button id="close" class="plain" aria-label="닫기">×</button></div></header>
         <main>${html}</main><div class="status" role="status"></div>`;
-        $('#close').onclick=()=>{if(!saving)dialog.close();};
-        $('#library').onclick=guard(()=>library());
-        $('#settings').onclick=guard(()=>settings());
+        $('#close').onclick=()=>{if(!saving&&canLeave())dialog.close();};
+        $('#library').onclick=guard(()=>{if(canLeave())return library();});
+        if(highlight!=='settings')$('#settings').onclick=guard(()=>settings());
         dialog.scrollTop=0;
     }
     async function library(){
@@ -80,9 +95,9 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         const mod=await import('./analysis/lookup.js');
         if(dialog.open)mod.lookup(a);
     }
-    const a={$,all,show,status,guard,db,dialog,context,cfg,persist,demo,library,settings,selection,lookup:openSelection,signal:controller.signal};
-    dialog.oncancel=e=>{if(saving)e.preventDefault();};
-    dialog.onclose=()=>{controller.abort();dialog.replaceChildren();dialog.remove();};
+    const a={$,all,show,status,guard,db,dialog,context,cfg,persist,demo,library,settings,selection,lookup:openSelection,watchChanges,signal:controller.signal};
+    dialog.oncancel=e=>{if(saving||!canLeave())e.preventDefault();};
+    dialog.onclose=()=>{watchChanges();controller.abort();dialog.replaceChildren();dialog.remove();};
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.showModal();
     show('<p class="box">단어장을 열고 있어요…</p>');

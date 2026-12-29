@@ -5,6 +5,7 @@ import { analyze, promptPreview } from './model.js';
 import { presetAt, presetOptions } from '../prompts/presets.js';
 import { profiles } from './profiles.js';
 import { results } from './results.js';
+import { rememberAnalysis } from './recent.js';
 
 export function lookup(a){
     const {selection,signal}=a;
@@ -69,7 +70,7 @@ export function lookup(a){
         if(!req.profile)throw Error('연결 프로필을 선택하세요. 목록이 비어 있다면 연결 관리자에서 지원되는 프로필을 저장해 주세요.');
         status('선택한 표현을 분석하고 있어요…');
         const rows=await analyze(context(),req,opts,signal);
-        if(signal.aborted)return;
-        await results(a,rows,opts);
+        if(signal.aborted||!a.dialog.open)return;
+        await results(a,rememberAnalysis(rows,opts));
     });
 }

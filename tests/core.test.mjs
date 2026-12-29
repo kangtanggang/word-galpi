@@ -8,6 +8,7 @@ import { notebook } from '../src/storage/notebook.js';
 import { openPreferences } from '../src/preferences.js';
 import { settingsFile, promptsFile } from '../src/storage/server-files.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
+import { recentAnalysis, rememberAnalysis } from '../src/analysis/recent.js';
 import { restore, tsv } from '../src/transfer/formats.js';
 import { sections } from '../src/prompts/defaults.js';
 import { builtIn, original, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
@@ -23,6 +24,22 @@ function mock(){
     return {read:async name=>{reads.push(name);return structuredClone(data.get(name)??null);},
         write:async (name,v)=>{data.set(name,structuredClone(v));writes.push(name);},retire:async name=>data.delete(name),data,writes,reads};
 }
+test('only the latest successful analysis and its own choices survive in memory',()=>{
+    assert.equal(recentAnalysis(),null);
+    const opts={...prefs().langs.en,prompt:'not part of the result',edits:{private:true}};
+    const first=rememberAnalysis([row,{...row,term:'another'}],opts);
+    assert.equal(first.items[0].picked,true);
+    assert.equal(first.items[1].picked,false);
+    first.items[0].keep.delete('nuance');
+    assert.equal(first.items[1].keep.has('nuance'),true);
+    assert.ok(!('prompt' in first)&&!('edits' in first));
+    assert.throws(()=>rememberAnalysis(parseResults('bad',req,opts),opts));
+    assert.equal(recentAnalysis(),first);
+    const next=rememberAnalysis([row],opts);
+    assert.equal(recentAnalysis(),next);
+    assert.equal(next.items.length,1);
+    assert.ok(next.items[0].keep.has('nuance'));
+});
 test('language detection',()=>{
     assert.equal(detect('今日はいい天気'),'ja');assert.equal(detect('天氣很好'),'zh');assert.equal(detect('go home'),'en');
 });

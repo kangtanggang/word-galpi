@@ -1,4 +1,5 @@
 import { allCards } from '../domain/cards.js';
+import { recentAnalysis } from '../analysis/recent.js';
 import { languages } from '../domain/language.js';
 import { detailValue } from '../domain/words.js';
 import { key, unique, tagsOf } from '../domain/text.js';
@@ -27,8 +28,9 @@ export async function showLibrary(a) {
     for(const t of state.tags)if(!names.includes(t))state.tags.delete(t);
     if(!cfg.study&&['new','due'].includes(state.filter))state.filter='';
     const old=a.context().extensionSettings.galpiNotebook?.cards?.length;
+    const recent=recentAnalysis();
     show(`<div class="bar"><h2>내 단어장 <small>${words.length}</small></h2>
-        <div class="row"><button class="plain" id="manual">＋ 직접 추가</button><button id="files" class="plain">파일</button></div></div>
+        <div class="row">${recent?'<button class="plain" id="recent">최근 분석</button>':''}<button class="plain" id="manual">＋ 직접 추가</button><button id="files" class="plain">파일</button></div></div>
         ${old?`<button class="wide" id="migrate">이전 버전 카드 ${old}개 가져오기</button>`:''}
         <input id="search" type="search" placeholder="표현, 뜻, 예문, 화자 검색" aria-label="검색" value="${esc(state.query)}">
         <div class="two"><select id="language" aria-label="언어">${options({'':'모든 언어',...languages},state.lang)}</select>
@@ -42,6 +44,10 @@ export async function showLibrary(a) {
             <div class="tagrow"><button id="bulkTags">태그 편집</button><button id="star">즐겨찾기</button>
             ${cfg.study?'<button id="cards">카드 관리</button>':''}<button id="del" class="danger">삭제</button></div></div>
         <div class="actions">${cfg.study?'<button id="review" class="primary">복습</button>':''}<button id="export">내보내기</button></div>`,'library');
+    if(recent)$('#recent').onclick=guard(async()=>{
+        const { results }=await import('../analysis/results.js');
+        if(a.dialog.open)await results(a,recent);
+    });
     const picked=new Set(),cache=new Map();
     let matches=[],multi=false,timer;
     const selection=()=>{

@@ -36,9 +36,41 @@ try{
     await click('#keep0_usage');
     await click('#selectAll');
     await loc('#tags').fill('모음, 연습');
-    await click('#save');await click('#read');await page.reload();
+    await click('#settings');await click('#apply');
+    await loc('#save').waitFor();
+    assert.equal(await loc('#pick1').isChecked(),true);
+    await click('#close');await click('.galpi-open');
+    await click('#recent');
+    assert.equal(await loc('#tags').inputValue(),'모음, 연습');
+    assert.equal(await loc('#keep0_usage').isVisible(),true);
+    assert.equal(await loc('#keep0_usage').isChecked(),false);
+    assert.equal(await loc('#pick1').isChecked(),true);
+    await click('#pick1');
+    await click('#save');await click('#savedList');
+    await shot('recent');
+    await click('#recent');
+    assert.equal(await loc('#pick0').isChecked(),false);
+    assert.equal(await loc('#dest0').inputValue(),'');
+    assert.equal(await loc('#dest1').count(),0);
+    await click('#pick1');
+    await click('#save');await click('#read');
+    // A failed request must not replace the two previous rows.
+    await click('#preview');await click('#previewText summary');
+    await loc('#focus').fill('window');
+    await click('#analyze');await loc('.status.error').waitFor();
+    await click('#library');await click('#recent');
+    assert.equal(await loc('.result').count(),2);
+    assert.equal(await loc('.choose:checked').count(),0);
+    await click('#close');await page.reload();
+    await click('.galpi-open');await loc('#matches').waitFor();
+    assert.equal(await loc('#recent').count(),0);
+    await click('#close');
     await click('#preview');await click('#analyze');
     await loc('#dest0').selectOption({index:1});
+    const targetSense=await loc('#dest0').inputValue();
+    await click('#library');await click('#recent');
+    assert.equal(await loc('.result').count(),1);
+    assert.equal(await loc('#dest0').inputValue(),targetSense);
     await click('#save');await click('#savedList');
     assert.equal(await loc('.item').count(),2);
     await click('#multi');await click('#pickAll');await click('#bulkTags');
@@ -330,16 +362,39 @@ try{
  assert.equal(preview,reqs[0].messages.map(m=>m.role+'\n'+m.content).join('\n\n'));
  assert.equal(reqs.length,2);assert.equal(reqs[1].id,'lang');
  assert.doesNotMatch(JSON.stringify(reqs),/private|Stay here/);
+ assert.equal(files.size,2);
+ assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
  await click('#save');await click('#read');
  assert.equal(files.size,4);
  assert.equal([...files.values()].filter(x=>x[0]===31).length,1);
  assert.ok(assets.includes('src/analysis/model.js'));
  assert.ok(!assets.includes('src/library/list.js'));
+ await click('#extensionsMenu .galpi-open');await click('#recent');
+ await page.locator('#dest0').waitFor();
+ assert.equal(await page.evaluate(()=>requests.length),2);
+ assert.equal(files.size,4);
+ await click('#close');
+ // A provider may return a valid response after the user has cancelled.
+ await page.evaluate(()=>{
+    ctx.ConnectionManagerRequestService.sendRequest=()=>new Promise(resolve=>{
+        window.finishLate=()=>resolve({content:JSON.stringify({items:[{
+            primary:true,term:'give',form:'Give',pos:'동사',meaning:'늦은 응답',sentence:'Give up now.'
+        }]})});
+    });
+ });
+ await page.locator('em').dblclick();await click('.chip');await click('#analyze');
+ await page.waitForFunction(()=>!!window.finishLate);
+ await click('#close');await page.evaluate(()=>window.finishLate());
+ await click('#extensionsMenu .galpi-open');await click('#recent');
+ await page.locator('#dest0').waitFor();
+ assert.equal(await page.locator('.result .term').first().textContent(),'give up');
+ await click('#close');
  assets.length=0;
  await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('.item').waitFor();
  assert.match(await page.locator('.item').innerText(),/give up/);
  assert.ok(assets.includes('src/library/list.js'));
- for(const module of ['analysis/model','review','transfer/screen','library/edit','library/bulk']){
+ assert.equal(await page.locator('#recent').count(),0);
+ for(const module of ['analysis/model','analysis/results','review','transfer/screen','library/edit','library/bulk']){
     assert.ok(!assets.includes('src/'+module+'.js'),module+' loaded too early');
  }
  await click('#files');

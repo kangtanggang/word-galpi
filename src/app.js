@@ -68,7 +68,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
             }
         };
     }
-    function show(html,highlight=''){
+    function show(html,highlight='',afterSettings){
         if(controller.signal.aborted)return;
         watchChanges();
         const date=new Date();
@@ -80,16 +80,16 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         <main>${html}</main><div class="status" role="status"></div>`;
         $('#close').onclick=()=>{if(!saving&&canLeave())dialog.close();};
         $('#library').onclick=guard(()=>{if(canLeave())return library();});
-        if(highlight!=='settings')$('#settings').onclick=guard(()=>settings());
+        if(highlight!=='settings')$('#settings').onclick=guard(()=>settings(afterSettings));
         dialog.scrollTop=0;
     }
     async function library(){
         const mod=await import('./library/list.js');
         if(dialog.open)await mod.showLibrary(a);
     }
-    async function settings(){
+    async function settings(afterSave){
         const mod=await import('./settings.js');
-        if(dialog.open)mod.showSettings(a);
+        if(dialog.open)mod.showSettings(a,afterSave);
     }
     async function openSelection(){
         const mod=await import('./analysis/lookup.js');

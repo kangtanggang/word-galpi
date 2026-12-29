@@ -7,7 +7,7 @@ const instructionLimit=3000;
 const lengthOf=text=>Array.from(text).length;
 const validLimit=value=>value!==''&&Number.isSafeInteger(+value)&&+value>=0;
 
-export function showSettings(a){
+export function showSettings(a,afterSave){
     const {$,cfg,show,guard,persist,status}=a;
     const ps=profiles(a.context());
     const missingProfile=cfg.profile && !ps.some(p=>p.id===cfg.profile);
@@ -196,6 +196,7 @@ export function showSettings(a){
         status('설정을 저장하고 있어요…');
         await persist(next);
         a.watchChanges();
+        if(afterSave)return afterSave();
         if(a.selection)await a.lookup();
         else await a.library();
         status('설정을 저장했어요.');

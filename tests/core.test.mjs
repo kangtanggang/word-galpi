@@ -332,16 +332,30 @@ test('English noun labels are readable in both presets, saved records and old mo
     for(const preset of [builtIn,original]){
         const text=buildPrompt(req,{...opts,...preset})[0].content;
         assert.match(text,/셀 수 있음.*셀 수 없음/);
-        assert.doesNotMatch(text,/\[[CU]/);
+        assert.match(text,/같은 뜻으로.*"명사"만.*다른 뜻이나 항목을 추가하지 않는다/);
+        assert.match(text,/nuance = .*가산성 차이/);
+        assert.doesNotMatch(buildPrompt(req,{...opts,...preset,analyze:[]})[0].content,/가산성 차이/);
+        assert.doesNotMatch(text,/\[[CU]|셀 수 있는 용법과 없는 용법/);
     }
-    for(const [code,label] of [['C','셀 수 있음'],['U','셀 수 없음'],['C/U','셀 수 있는 용법과 없는 용법 모두 가능'],['U/C','셀 수 있는 용법과 없는 용법 모두 가능']]){
-        const pos='명사 ['+code+']',expected='명사 · '+label;
+    for(const [code,expected] of [['C','명사 · 셀 수 있음'],['U','명사 · 셀 수 없음'],['C/U','명사'],['U/C','명사']]){
+        const pos='명사 ['+code+']';
         const [item]=parseResults(JSON.stringify({items:[{...row,pos}]}),req,opts);
         assert.equal(item.pos,expected);
         assert.equal(item.type,'명사');
         assert.equal(detailValue('en',{pos},'pos'),expected);
         assert.equal(detailValue('en',{pos:'명사',count:code},'pos'),expected);
     }
+});
+test('a dual-use noun stays compact on display and export without overwriting the stored label',()=>{
+    const w=word(),s=w.senses[0];
+    const pos='명사 · 셀 수 있는 용법과 없는 용법 모두 가능';
+    s.pos=pos;
+    const [item]=parseResults(JSON.stringify({items:[{...row,pos}]}),req,prefs().langs.en);
+    assert.equal(item.pos,'명사');assert.equal(item.type,'명사');
+    assert.equal(detailValue('en',s,'pos'),'명사');
+    editDetail('en',s,'pos','명사');
+    assert.match(tsv([w],['PartOfSpeech']),/\t명사\n$/);
+    assert.equal(s.pos,pos);
 });
 test('Chinese grammar stays in the headword while usage and other word readings are optional',()=>{
     const cfg=prefs({langs:{zh:{analyze:['classifier','separable','polyphone','reading'],save:['classifier','separable']}}});

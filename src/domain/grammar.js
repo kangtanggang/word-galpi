@@ -1,19 +1,20 @@
 import { types } from './language.js';
 
 const countLabels={
-    C:'셀 수 있음',
-    U:'셀 수 없음',
-    'C/U':'셀 수 있는 용법과 없는 용법 모두 가능'
+    C:'명사 · 셀 수 있음',
+    U:'명사 · 셀 수 없음',
+    'C/U':'명사',
+    'U/C':'명사'
 };
 
 // Normalize both old saved labels and responses from older prompt copies.
 export function posLabel(lang,pos){
     if(lang==='en'){
+        if(pos==='명사 · 셀 수 있는 용법과 없는 용법 모두 가능')return '명사';
         const match=pos.match(/^(?:명사\s*(?:·\s*)?)?\[?\s*([CU](?:\s*\/\s*[CU])?)\s*\]?$/i);
         if(match){
             const code=match[1].replace(/\s/g,'').toUpperCase();
-            const label=countLabels[code==='U/C'?'C/U':code];
-            if(label)return '명사 · '+label;
+            return countLabels[code]??pos;
         }
     }
     if(lang==='zh'){

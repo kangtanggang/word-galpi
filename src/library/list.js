@@ -1,5 +1,6 @@
 import { allCards } from '../domain/cards.js';
 import { languages } from '../domain/language.js';
+import { detailValue } from '../domain/words.js';
 import { key, unique, tagsOf } from '../domain/text.js';
 import { esc, options, check, tags } from '../ui/view.js';
 
@@ -7,7 +8,7 @@ const pageSize=30;
 function searchable(w){
     const parts=[w.term,...tagsOf(w)];
     for(const s of w.senses){
-        parts.push(s.pos,s.meaning,s.reading);
+        parts.push(detailValue(w.lang,s,'pos'),s.meaning,s.reading);
         for(const ex of s.examples)parts.push(ex.source,ex.form,ex.sentence,ex.translation);
     }
     return key(parts.join(' '));

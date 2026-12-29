@@ -1,34 +1,60 @@
 import { kinds, addCards, blank } from './cards.js';
 import { languages, detailKeys, tagKeys } from './language.js';
+import { posLabel } from './grammar.js';
 import { key, uid, unique, normalize } from './text.js';
 
 // Read legacy galpi-v2 fields without changing the record during review or export.
 const oldNuance=['register','caution'];
 const oldRelations=['synonyms','antonyms'];
-const legacyKeys=['related','inflection','count','transitivity',...oldNuance,...oldRelations];
+const legacyKeys=['related','inflection','count','transitivity','classifier','separable','polyphone',...oldNuance,...oldRelations];
+// Older separable entries can contain free-form examples as well as plain labels.
+function separableLabel(lang,sense){
+    return lang==='zh'&&sense.pos==='동사'&&sense.separable==='이합사';
+}
 function previousKey(lang,id){
-    if(id==='pos')return lang==='en'?'count':lang==='ja'?'transitivity':null;
+    if(id==='pos')return lang==='en'?'count':lang==='ja'?'transitivity':'classifier';
     if(id==='pairs')return 'related';
     if(id==='family'&&lang!=='zh')return 'inflection';
     return null;
 }
 export function detailValue(lang,sense,id){
-    if(id==='nuance')return unique([sense.nuance,...oldNuance.map(k=>sense[k])]).join(' / ');
+    if(id==='nuance'){
+        const notes=[sense.nuance,...oldNuance.map(k=>sense[k])];
+        if(lang==='zh'){
+            if(!separableLabel(lang,sense))notes.push(sense.separable);
+            if(sense.polyphone)notes.push('다른 독음 '+sense.polyphone);
+        }
+        return unique(notes).join(' / ');
+    }
     if(id==='relations')return unique([sense.relations,
         sense.synonyms&&'유의어 '+sense.synonyms,sense.antonyms&&'반의어 '+sense.antonyms]).join(' / ');
     const key=previousKey(lang,id);
     const value=sense[id]||'',old=key&&sense[key];
-    if(!old||value===old)return value;
     if(key==='count'){
+        const labelFromPos=posLabel(lang,value);
+        if(!old||value!=='명사'&&value!=='')return labelFromPos;
         const label=old.replace(/^\[(.+)\]$/,'$1');
-        return value.includes('['+label+']')?value:(value+' ['+label+']').trim();
+        return posLabel(lang,(value+' ['+label+']').trim());
     }
+    if(key==='classifier'){
+        if(separableLabel(lang,sense))return '동사 · 이합사';
+        if(value==='명사'&&old)return '명사 · 양사 '+old.replace(/^양사\s*[:：]?\s*/,'');
+        return value;
+    }
+    if(!old||value===old)return value;
     if(key==='transitivity')return value==='동사'||!value?old:value+' · '+old;
     return [...new Set([old,value].filter(Boolean))].join(' / ');
 }
 export function editDetail(lang,sense,id,text){
     if(normalize(detailValue(lang,sense,id))===normalize(text))return;
     const old=previousKey(lang,id);
+    if(lang==='zh'){
+        if(id==='pos'&&separableLabel(lang,sense))delete sense.separable;
+        if(id==='nuance'){
+            if(!separableLabel(lang,sense))delete sense.separable;
+            delete sense.polyphone;
+        }
+    }
     if(old)delete sense[old];
     if(id==='nuance')for(const key of oldNuance)delete sense[key];
     if(id==='relations')for(const key of oldRelations)delete sense[key];

@@ -327,8 +327,68 @@ test('combined details request useful forms, collocations and etymology only whe
     assert.equal(s.family,'given up');assert.ok(s.origin);assert.equal(s.pairs,undefined);
 });
 
+test('English noun labels are readable in both presets, saved records and old model output',()=>{
+    const opts=prefs().langs.en;
+    for(const preset of [builtIn,original]){
+        const text=buildPrompt(req,{...opts,...preset})[0].content;
+        assert.match(text,/셀 수 있음.*셀 수 없음/);
+        assert.doesNotMatch(text,/\[[CU]/);
+    }
+    for(const [code,label] of [['C','셀 수 있음'],['U','셀 수 없음'],['C/U','셀 수 있는 용법과 없는 용법 모두 가능'],['U/C','셀 수 있는 용법과 없는 용법 모두 가능']]){
+        const pos='명사 ['+code+']',expected='명사 · '+label;
+        const [item]=parseResults(JSON.stringify({items:[{...row,pos}]}),req,opts);
+        assert.equal(item.pos,expected);
+        assert.equal(item.type,'명사');
+        assert.equal(detailValue('en',{pos},'pos'),expected);
+        assert.equal(detailValue('en',{pos:'명사',count:code},'pos'),expected);
+    }
+});
+test('Chinese grammar stays in the headword while usage and other word readings are optional',()=>{
+    const cfg=prefs({langs:{zh:{analyze:['classifier','separable','polyphone','reading'],save:['classifier','separable']}}});
+    const opts=cfg.langs.zh;
+    assert.deepEqual(opts.analyze,['nuance','reading']);
+    assert.deepEqual(opts.save,['nuance']);
+    const context='我们见了两次面。';
+    const request={...req,lang:'zh',context,scope:context,focus:'见'};
+    for(const preset of [builtIn,original]){
+        const prompt=analyze=>buildPrompt(request,{...opts,...preset,analyze})[0].content;
+        assert.match(prompt(opts.analyze),/reading = .*단어 전체.*병음/);
+        assert.match(prompt(opts.analyze),/nuance = .*이합사.*분리.*단어 전체/);
+        assert.doesNotMatch(prompt(opts.analyze),/classifier|separable|polyphone/);
+        assert.match(prompt([]),/명사 · 양사 本 běn.*동사 · 이합사/);
+        assert.doesNotMatch(prompt([]),/nuance =|개별 한자|분리해서 쓰는 방법/);
+    }
+    const raw=JSON.stringify({items:[{term:'见面',form:'见…面',pos:'동사 · 이합사',meaning:'만나다',sentence:context,reading:'jiànmiàn',nuance:'见과 面 사이에 횟수를 넣는다.'}]});
+    const [item]=parseResults(raw,request,prefs().langs.zh);
+    assert.equal(item.term,'见面');assert.equal(item.type,'동사');
+    const sense=appendRow(makeWord(item),item,'new',cfg,[]);
+    assert.equal(sense.pos,'동사 · 이합사');assert.equal(sense.nuance,undefined);
+    const [invalid]=parseResults(raw.replace('동사 · 이합사','동사 · 양사 本 běn'),request,opts);
+    assert.equal(invalid.pos,'동사');
+});
+test('old Chinese grammar survives export, unrelated edits and explicit note edits',()=>{
+    const w=word();w.lang='zh';
+    const s=w.senses[0];
+    Object.assign(s,{pos:'명사',classifier:'本 běn',polyphone:'다른 발음'});
+    const old=structuredClone(s);
+    assert.equal(detailValue('zh',s,'pos'),'명사 · 양사 本 běn');
+    assert.match(detailValue('zh',s,'nuance'),/다른 독음 다른 발음/);
+    assert.match(tsv([w]),/명사 · 양사 本 běn.*다른 발음/);
+    assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh[0].senses[0],old);
+    editDetail('zh',s,'nuance','설명');
+    assert.equal(s.polyphone,undefined);assert.equal(s.classifier,'本 běn');
+    editDetail('zh',s,'pos','동사');
+    assert.equal(s.classifier,undefined);
+    s.separable='이합사';
+    assert.equal(detailValue('zh',s,'pos'),'동사 · 이합사');
+    editDetail('zh',s,'nuance','다른 설명');
+    assert.equal(s.separable,'이합사');
+    s.separable='见了面처럼 나누어 쓴다.';
+    assert.match(detailValue('zh',s,'nuance'),/见了面/);
+    s.separable={};assert.throws(()=>validateWord(w));
+});
 test('grammatical labels survive without tag collection and keep the base type with tags',()=>{
-    for(const [lang,pos,type] of [['en','명사 [C]','명사'],['en','명사 [U]','명사'],['en','명사 [C/U]','명사'],['ja','자동사','동사'],['ja','타동사','동사']]){
+    for(const [lang,pos,type] of [['en','명사 · 셀 수 있음','명사'],['en','명사 · 셀 수 없음','명사'],['zh','명사 · 양사 本 běn','명사'],['zh','동사 · 이합사','동사'],['ja','자동사','동사'],['ja','타동사','동사']]){
         const raw=JSON.stringify({items:[{...row,pos}]});
         const opts=prefs().langs[lang];
         const [item]=parseResults(raw,{...req,lang},opts);
@@ -342,13 +402,13 @@ test('old v2 details remain intact through display, unrelated edits and backup i
     const w=word(),s=w.senses[0];
     Object.assign(s,{pos:'명사',count:'[U]',related:'관련',pairs:'연어',inflection:'변화',family:'파생'});
     const snapshot=structuredClone(s);
-    for(const [id,expected] of [['pos','명사 [U]'],['pairs','관련 / 연어'],['family','변화 / 파생']]){
+    for(const [id,expected] of [['pos','명사 · 셀 수 없음'],['pairs','관련 / 연어'],['family','변화 / 파생']]){
         assert.equal(detailValue('en',s,id),expected);
         editDetail('en',s,id,expected);
     }
     assert.deepEqual(s,snapshot);
     assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh[0].senses[0],snapshot);
-    assert.match(tsv([w]),/명사 \[U\]/);
+    assert.match(tsv([w]),/명사 · 셀 수 없음/);
     assert.equal(detailValue('ja',{pos:'동사',transitivity:'타동사'},'pos'),'타동사');
     editDetail('en',s,'pairs','');assert.equal(s.related,undefined);assert.equal(detailValue('en',s,'pairs'),'');
     s.inflection={};assert.throws(()=>validateWord(w));

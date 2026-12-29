@@ -18,7 +18,7 @@ export const optional={
 export const languageFields={
     en:{family:'변화형·파생어'},
     ja:{family:'활용형·파생어',romaji:'로마자',honorific:'경어'},
-    zh:{variants:'간체·번체',classifier:'양사',separable:'이합사',polyphone:'다른 독음'}
+    zh:{variants:'간체·번체'}
 };
 export const fieldsFor=lang=>({...optional,...languageFields[lang],reading:{en:'IPA 발음',ja:'후리가나',zh:'성조 포함 병음'}[lang]});
 const nonDetails=['translation','literal',...tagKeys];
@@ -27,11 +27,11 @@ export const detailKeys=lang=>Object.keys(fieldsFor(lang)).filter(id=>!nonDetail
 // Combine each column independently. Reading existing preferences never writes them to disk.
 const mergedFields=new Map([
     ['related','pairs'],['inflection','family'],['register','nuance'],['caution','nuance'],
-    ['synonyms','relations'],['antonyms','relations']
+    ['synonyms','relations'],['antonyms','relations'],['separable','nuance'],['polyphone','nuance']
 ]);
 function mergedOptions(ids){
     if(!Array.isArray(ids))return ids;
-    const current=ids.filter(id=>id!=='count'&&id!=='transitivity')
+    const current=ids.filter(id=>id!=='count'&&id!=='transitivity'&&id!=='classifier')
         .map(id=>mergedFields.get(id)??id);
     return [...new Set(current)];
 }

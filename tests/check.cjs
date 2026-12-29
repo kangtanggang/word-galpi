@@ -27,7 +27,7 @@ try{
     await loc('#save').waitFor();
     assert.equal(await loc('.result').count(),2);
     await shot('result');
-    assert.match(await loc('.result').nth(1).textContent(),/명사 \[C\]/);
+    assert.match(await loc('.result').nth(1).textContent(),/명사 · 셀 수 있음/);
     assert.equal(await loc('#keep0_usage').isVisible(),false);
     await loc('.result').first().getByText('저장할 정보 선택',{exact:true}).click();
     await loc('.result').first().getByText('자동 태그',{exact:true}).click();
@@ -57,7 +57,7 @@ try{
     const data=JSON.parse(fs.readFileSync(backup,'utf8'));
     assert.equal(data.words.length,2);
     const glimpse=data.words.find(w=>w.term==='glimpse');
-    assert.equal(glimpse.senses[0].pos,'명사 [C]');
+    assert.equal(glimpse.senses[0].pos,'명사 · 셀 수 있음');
     assert.ok(glimpse.auto.includes('명사'));
     for(const word of data.words)assert.ok(['모음','연습'].every(tag=>word.tags.includes(tag)));
     assert.ok(data.words.every(w=>w.tags.includes('시험')&&w.senses[0].cards.every(c=>c.due>0)&&w.senses[0].examples.length===1));
@@ -72,10 +72,12 @@ try{
     // Capture the complete language section at each width, including rows below the fold.
     const viewport=page.viewportSize();
     await page.setViewportSize({...viewport,height:1700});
-    for(const [lang,rows] of [['ja',12],['zh',14],['en',10]]){
+    for(const [lang,rows] of [['ja',12],['zh',11],['en',10]]){
         await loc('#lang').selectOption(lang);
         assert.equal(await loc('.fieldRows > .prefrow:not(.prefHead)').count(),rows);
         assert.equal(await loc('#ask-synonyms,#save-synonyms,#ask-antonyms,#save-antonyms').count(),0);
+        assert.equal(await loc('#ask-classifier,#ask-separable,#ask-polyphone').count(),0);
+        if(lang==='zh')assert.equal(await loc('#ask-variants').count(),1);
         assert.equal(await loc('#ask-relations').getAttribute('aria-label'),'유의어·반의어 분석');
         assert.equal(await loc('#save-relations').isDisabled(),true);
         await shot('settings-'+lang,loc('#generalPanel > details').first());

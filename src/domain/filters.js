@@ -1,3 +1,4 @@
+import { typeTag } from './grammar.js';
 import { levels, types, situations, exams } from './language.js';
 import { autoTags, previousTags } from './tags.js';
 import { readingKey } from './search.js';
@@ -6,6 +7,18 @@ const groups={level:Object.values(levels).flat(),type:types,usage:situations,exa
 const category=new Map(Object.entries(groups).flatMap(([id,names])=>names.map(name=>[name,id])));
 const groupOf=name=>category.get(name)||'custom';
 
+// Keep legacy labels in the backup, but base live filters on the edited POS.
+const oldUsage=new Map([['일상회화','구어'],['문어체','문어'],['격식체','격식']]);
+const retired=new Set('감정묘사 행동묘사 외모묘사 대화 연애 갈등 전투 판타지 JLPT JPT EJU HSK HSKK BCT'.split(' '));
+function filterLabels(tags,pos=''){
+    const labels=tags.filter(t=>!retired.has(t)&&(!pos||!types.includes(t))).map(t=>oldUsage.get(t)||t);
+    if(pos)labels.push(pos);
+    return labels;
+}
+function senseLabels(w,s){
+    return filterLabels(autoTags(w,s),typeTag(w.lang,s.pos||''));
+}
+
 export function tagCatalog(words,custom){
     const counts=Object.fromEntries(Object.keys(groups).map(id=>[id,new Map()]));
     function add(id,name){
@@ -13,7 +26,7 @@ export function tagCatalog(words,custom){
         map.set(name,(map.get(name)||0)+1);
     }
     for(const w of words){
-        const tags=new Set([...w.auto,...w.senses.flatMap(s=>s.auto||[])]);
+        const tags=new Set([...filterLabels(previousTags(w)),...w.senses.flatMap(s=>senseLabels(w,s))]);
         for(const name of tags)if(groupOf(name)!=='custom'||!w.tags.includes(name))add(groupOf(name),name);
         for(const name of new Set(w.tags))add('custom',name);
     }
@@ -48,9 +61,12 @@ export function senseFilter(selected,mode='any'){
         }
         if(!checks.length)return w.senses;
         // Unassigned legacy tags can find the word, never establish a combination.
-        if(checks.length===1&&checks[0].some(t=>previousTags(w).includes(t)))return w.senses;
+        if(checks.length===1&&previousTags(w).length){
+            const old=filterLabels(previousTags(w));
+            if(checks[0].some(t=>old.includes(t)))return w.senses;
+        }
         return w.senses.filter(s=>{
-            const tags=autoTags(w,s);
+            const tags=senseLabels(w,s);
             return checks.every(names=>names.some(t=>tags.includes(t)));
         });
     };

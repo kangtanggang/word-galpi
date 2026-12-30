@@ -1,4 +1,4 @@
-import { detailKeys, fieldsFor } from '../domain/language.js';
+import { detailKeys, detailFields } from '../domain/language.js';
 import { detailValue, editDetail } from '../domain/words.js';
 import { esc, input } from '../ui/view.js';
 
@@ -6,7 +6,7 @@ import { esc, input } from '../ui/view.js';
 export function detailEditor(){
     const drafts=new WeakMap();
     function mount(root,lang,sense,index){
-        const fields=fieldsFor(lang),keys=detailKeys(lang);
+        const fields=detailFields(lang),keys=detailKeys(lang);
         const draft=drafts.get(sense)??new Map();
         drafts.set(sense,draft);
         for(const id of keys){
@@ -15,7 +15,7 @@ export function detailEditor(){
         }
         function render(){
             const visible=keys.filter(id=>draft.get(id)!=null);
-            const missing=keys.filter(id=>draft.get(id)==null);
+            const missing=keys.filter(id=>draft.get(id)==null&&!['extra','romaji'].includes(id));
             root.innerHTML=visible.map(id=>`<div class="detailField">
                 ${input(id+index,fields[id],draft.get(id),id!=='reading')}
                 <button type="button" class="plain removeDetail" aria-label="${esc(fields[id])} 삭제" data-id="${id}">×</button>
@@ -35,7 +35,7 @@ export function detailEditor(){
                     // null records a confirmed removal. Empty strings are still editable.
                     draft.set(id,null);
                     render();
-                    root.querySelector('summary').focus({preventScroll:true});
+                    root.querySelector('summary')?.focus({preventScroll:true});
                 };
             }
             for(const button of root.querySelectorAll('.detailChoices button')){
@@ -51,7 +51,7 @@ export function detailEditor(){
     }
 
     function apply(word){
-        const {lang,senses}=word,fields=fieldsFor(lang),keys=detailKeys(lang);
+        const {lang,senses}=word,fields=detailFields(lang),keys=detailKeys(lang);
         const cleared=[];
         senses.forEach((s,i)=>{
             for(const [id,value] of drafts.get(s)){

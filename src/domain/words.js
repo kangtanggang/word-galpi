@@ -1,5 +1,5 @@
 import { kinds, addCards, blank } from './cards.js';
-import { languages, detailKeys, tagKeys } from './language.js';
+import { languages, fieldsFor, detailKeys, tagKeys } from './language.js';
 import { posLabel } from './grammar.js';
 import { key, uid, unique, normalize } from './text.js';
 import { prepareTags } from './tags.js';
@@ -74,9 +74,11 @@ export function appendRow(w,row,destination,settings,keep,tags=[]) {
     prepareTags(w);
     if(!sense){
         sense={id:uid(),meaning:row.meaning,pos:row.pos,auto:[],examples:[],cards:[]};
-        for(const id of detailKeys(w.lang))if(keep.includes(id)&&row[id])sense[id]=row[id];
+        const fields=fieldsFor(w.lang);
+        for(const id of detailKeys(w.lang))if(Object.hasOwn(fields,id)&&keep.includes(id)&&row[id])sense[id]=row[id];
         w.senses.push(sense);
     }
+    if(w.lang==='zh'&&!sense.variants&&row.variants&&key(row.variants)!==key(w.term))sense.variants=row.variants;
     if(!hasExample(sense,row)){
         sense.examples.push({id:uid(),form:row.form,sentence:row.sentence,source:row.source||'',
             translation:keep.includes('translation')?row.translation||'':'',literal:keep.includes('literal')?row.literal||'':''});

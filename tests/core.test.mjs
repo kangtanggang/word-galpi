@@ -1,3 +1,4 @@
+import { otherSpelling, savedSpellings } from '../src/domain/chinese.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { senseFilter, sortWords, tagCatalog, updateTagViews } from '../src/domain/filters.js';
@@ -95,15 +96,15 @@ test('only the latest successful analysis and its own choices survive in memory'
 });
 test('inline choices cover only analyzed values outside the saved defaults',()=>{
     for(const lang of ['en','ja','zh']){
-        const data={...row,lang,type:'구동사',origin:'<script>example</script>',literal:'직역',usage:['일상회화']};
+        const data={...row,lang,type:'구동사',origin:'<script>example</script>',literal:'직역',usage:['구어']};
         const fields=['reading','origin','pairs','translation','literal','type','level','exam','usage','nuance'];
         const opts={analyze:fields,save:['nuance']};
         const [item]=rememberAnalysis([data],opts).items;
         const html=learningInfo(data,item,0);
-        for(const key of ['origin','translation','literal','type','level','exam','usage']){
+        for(const key of ['origin','translation','literal','level','usage',...(lang==='en'?['exam']:[])]){
             assert.ok(html.includes('type="checkbox" data-field="'+key+'"'));
         }
-        assert.doesNotMatch(html,/data-field="(reading|pairs|nuance)"|<script>/);
+        assert.doesNotMatch(html,/data-field="(reading|pairs|nuance|type|variants|extra|romaji)"|<script>/);
         assert.ok(html.includes('keep0_nuance'));
         item.keep.add('origin');
         assert.deepEqual(opts.save,['nuance']);
@@ -221,7 +222,7 @@ test('original and current prompts keep their field rules, request order and sav
     assert.match(old[0].content,/숙어·구동사·관용구/);
     assert.doesNotMatch(old[0].content,/form은 focus가 포함된/);
     assert.match(old[0].content,/nuance = 한국어 뜻이 비슷한/);
-    assert.match(old[0].content,/literal = 예문 직역\n학습자 요청 별도 지시\n출력 구조/);
+    assert.match(old[0].content,/literal = Segment .*source order.*\n학습자 요청 별도 지시\n출력 구조/);
     assert.doesNotMatch(old[0].content,/목적어가 끼어든 구동사|gave…up/);
     assert.match(current[0].content,/목적어가 끼어든 구동사/);
     assert.match(current[0].content,/학습자 요청 별도 지시\n다음 필수 규칙/);
@@ -358,8 +359,8 @@ test('one optional relation field preserves independent analysis and saving acro
         assert.deepEqual(opts.save,['relations']);
         for(const preset of [original,builtIn]){
             const system=buildPrompt({...req,lang},{...opts,...preset})[0].content;
-            assert.match(system,/relations = .*유의어.*반의어.*생략/);
-            assert.doesNotMatch(system,/synonyms|antonyms/);
+            assert.match(system,/relations = Up to 3 synonyms and 3 antonyms.*유의어.*반의어.*omit/);
+            assert.doesNotMatch(system,/"synonyms"|"antonyms"/);
         }
         const raw=JSON.stringify({items:[{...row,relations}]});
         const [item]=parseResults(raw,{...req,lang},opts);
@@ -441,8 +442,8 @@ test('merged field preferences preserve independent analysis and storage choices
     const session=await openPreferences(io);
     assert.deepEqual(session.cfg.langs.en.analyze,['pairs','family','origin','usage']);
     assert.deepEqual(session.cfg.langs.en.save,['family','origin']);
-    assert.deepEqual(session.cfg.langs.ja.analyze,['pairs','family','type']);
-    assert.deepEqual(session.cfg.langs.ja.save,['pairs','type']);
+    assert.deepEqual(session.cfg.langs.ja.analyze,['pairs','family']);
+    assert.deepEqual(session.cfg.langs.ja.save,['pairs']);
     assert.deepEqual(file,snapshot);assert.deepEqual(io.writes,[]);
     await session.save({...session.cfg,limit:8});
     assert.deepEqual((await openPreferences(io)).cfg.langs,session.cfg.langs);
@@ -479,11 +480,11 @@ test('combined details request useful forms, collocations and etymology only whe
     for(const lang of ['en','ja','zh']){
         const opts={...prefs().langs[lang],analyze:['family','pairs','origin']};
         const system=buildPrompt({...req,lang},opts)[0].content;
-        assert.match(system,/pairs = .*연어.*최대 5개/);
-        assert.match(system,/family = .*파생어.*품사/);
-        assert.match(system,/origin = 어원/);
+        assert.match(system,/pairs = Up to 5 common collocations and idioms/);
+        assert.match(system,/family = .*5 useful derivatives.*part of speech/);
+        assert.match(system,/origin = .*Omit uncertain claims/);
         if(lang==='zh')assert.doesNotMatch(system,/불규칙|활용형만|가산|자동사/);
-        if(lang==='en')assert.match(system,/규칙적 변화 생략/);
+        if(lang==='en')assert.match(system,/skipping regular inflections/);
         const shape=JSON.parse(system.split('출력 구조 ').pop()).items[0];
         for(const id of ['inflection','related','count','transitivity'])assert.ok(!(id in shape));
         assert.doesNotMatch(buildPrompt({...req,lang},{...opts,analyze:[]})[0].content,/pairs =|family =|origin =/);
@@ -497,7 +498,7 @@ test('combined details request useful forms, collocations and etymology only whe
 test('retired Japanese honorific option is ignored without folding it into other fields',()=>{
     const previous={analyze:['reading','honorific','romaji'],save:['reading','honorific']};
     const opts=prefs({langs:{ja:previous}}).langs.ja;
-    assert.deepEqual(opts.analyze,['reading','romaji']);
+    assert.deepEqual(opts.analyze,['reading']);
     assert.deepEqual(opts.save,['reading']);
     assert.ok(!('honorific' in fieldsFor('ja')));
     const term='召し上がる',sentence='何を召し上がりますか。';
@@ -598,7 +599,7 @@ test('grammatical labels survive without tag collection and keep the base type w
         const [item]=parseResults(raw,{...req,lang},opts);
         assert.equal(item.type,type);assert.equal(item.pos,pos);
         const [untagged]=parseResults(raw,{...req,lang},{...opts,analyze:[]});
-        assert.equal(untagged.type,undefined);assert.equal(untagged.pos,pos);
+        assert.equal(untagged.type,type);assert.equal(untagged.pos,pos);
     }
 });
 
@@ -627,20 +628,20 @@ test('new meanings are explicit and examples are deduplicated',()=>{
 });
 test('tag filtering, merging and TSV use one meaning plus common tags',()=>{
     const w=makeWord({...row,term:'book'});
-    const noun=appendRow(w,{...row,meaning:'책',type:'명사'},'new',prefs(),['type'],['연습']);
-    const verb=appendRow(w,{...row,meaning:'예약하다',type:'동사'},'new',prefs(),['type']);
+    const noun=appendRow(w,{...row,meaning:'책',pos:'명사'},'new',prefs(),[],['연습']);
+    const verb=appendRow(w,{...row,meaning:'예약하다',pos:'동사'},'new',prefs(),[]);
     appendRow(w,{...row,exam:['TOEIC']},verb.id,prefs(),['exam']);
     assert.deepEqual(w.auto,[]);
-    assert.deepEqual(tagsOf(w),['연습','명사','동사','TOEIC']);
+    assert.deepEqual(tagsOf(w),['연습','TOEIC']);
     assert.deepEqual(senseFilter({type:['명사'],exam:['TOEIC']})(w),[]);
     assert.deepEqual(senseFilter({custom:['연습'],type:['명사']})(w),[noun]);
     assert.deepEqual(senseFilter({custom:['연습'],exam:['TOEIC']})(w),[verb]);
     const lines=tsv([w],['Meaning','Tags']).trim().split('\n').slice(-2);
-    assert.ok(lines[0].endsWith('책\t연습 명사'));
-    assert.ok(lines[1].endsWith('예약하다\t연습 동사 TOEIC'));
+    assert.ok(lines[0].endsWith('책\t연습'));
+    assert.ok(lines[1].endsWith('예약하다\t연습 TOEIC'));
     renameCommonTag(w,'TOEIC','시험');renameCommonTag(w,'연습','공통');
-    assert.deepEqual(verb.auto,['동사','TOEIC']);assert.deepEqual(w.tags,['공통']);
-    renameCommonTag(w,'동사','');assert.deepEqual(verb.auto,['동사','TOEIC']);
+    assert.deepEqual(verb.auto,['TOEIC']);assert.deepEqual(w.tags,['공통']);
+    renameCommonTag(w,'동사','');assert.deepEqual(verb.auto,['TOEIC']);
     assert.deepEqual(restore(JSON.parse(JSON.stringify({format:'galpi-v2',words:[w]})),[]).fresh,[w]);
     verb.auto=[false];assert.throws(()=>validateWord(w));
 });
@@ -960,4 +961,108 @@ test('theme choice is optional, survives other saves and rejects unknown values'
     const again=await openPreferences(io);
     await again.save({...again.cfg,enabled:false});
     assert.equal(io.data.get(settingsFile).settings.theme,'lined');
+});
+
+test('Chinese headwords share search but keep independent examples, IDs and schedules',async()=>{
+    const cfg=prefs(),io=mock(),db=notebook(io);
+    const make=(term,variants)=>{
+        const sentence='他很'+term+'。';
+        const raw={term,variants,form:term,sentence,pos:'형용사',reading:'yōu yù',meaning:'우울하다'};
+        const [item]=parseResults(JSON.stringify({items:[raw]}),
+            {...req,lang:'zh',context:sentence,scope:sentence,focus:term},cfg.langs.zh);
+        const w=makeWord(item);
+        const sense=appendRow(w,item,'new',cfg,['reading']);
+        assert.equal(sense.variants,variants);
+        assert.ok(!rememberAnalysis([item],cfg.langs.zh).items[0].available.includes('variants'));
+        return w;
+    };
+    const a=make('忧郁','憂鬱'),b=make('憂鬱','忧郁');
+    a.senses[0].cards[0]=grade(a.senses[0].cards[0],2,1000);
+    await db.commit([a]);
+    const fresh=notebook(io);
+    io.reads.length=0;
+    await fresh.load([wordKey(b)]);
+    const result={lang:'zh',term:b.term,variants:a.term};
+    assert.deepEqual(savedSpellings([result],fresh.keys()).get(result),['忧郁']);
+    assert.equal(io.reads.length,1);
+    await fresh.commit([b]);
+    const all=await notebook(io).load();
+    assert.equal(all.size,2);
+    assert.notEqual(a.id,b.id);
+    assert.equal(all.get(wordKey(b)).senses[0].cards[0].due,0);
+    assert.equal(all.get(wordKey(a)).senses[0].cards[0].due,601000);
+    for(const w of all.values()){
+        const s=w.senses[0],search=searchIndex();
+        for(const q of ['忧郁','憂鬱','우울','youyu','yōu yù']){
+            assert.ok(search('word',q).matches(w,s),q);
+            assert.ok(search('all',q).matches(w,s),q);
+        }
+        assert.ok(!search('example',s.variants).matches(w,s));
+        const legacy={...s,variants:''};
+        assert.ok(search('word',s.variants).matches(w,legacy));
+    }
+});
+
+test('contextual characters, absent variants, legacy spellings and swapped scripts',()=>{
+    assert.equal(otherSpelling('咖啡','咖啡'),'');
+    assert.equal(otherSpelling('咖啡','牛奶'),'');
+    assert.equal(otherSpelling('發','髮'),'');
+    assert.equal(otherSpelling('发','<b>髮</b>'),'');
+    const w={lang:'zh',term:'发'},s={variants:'髮',meaning:'머리카락'};
+    const search=searchIndex();
+    assert.ok(search('word','髮').matches(w,s));
+    assert.ok(!search('word','發').matches(w,s));
+    assert.ok(!search('word','髮').matches({lang:'zh',term:'發'},{}));
+    const old={lang:'zh',term:'学习'};
+    assert.deepEqual(savedSpellings([old],['zh|學習','ja|學習']).get(old),['學習']);
+    const sentence='我問他。',form='問';
+    const raw=JSON.stringify({items:[{term:'问',form,sentence,meaning:'묻다',variants:'問'}]});
+    const [item]=parseResults(raw,{...req,lang:'zh',context:sentence,scope:sentence,focus:form},{analyze:[]});
+    assert.equal(item.term,'問');assert.equal(item.variants,'问');
+    const word=makeWord(item),sense=appendRow(word,item,'new',prefs(),[]);
+    sense.variants='직접 입력';
+    appendRow(word,item,sense.id,prefs(),[]);
+    assert.equal(sense.variants,'직접 입력');
+});
+
+test('learning fields, usage and exams are scoped across both presets and stale settings',()=>{
+    for(const lang of ['en','ja','zh']){
+        const keys=['reading','type','usage','exam','romaji','extra','variants','origin','literal','nuance','relations','family'];
+        const opts=prefs({langs:{[lang]:{analyze:keys,save:keys,exams:['JPT','HSKK','TOEIC']}}}).langs[lang];
+        assert.deepEqual(opts.exams,lang==='en'?['TOEIC']:[]);
+        for(const k of ['type','extra','romaji','variants'])assert.ok(!opts.analyze.includes(k)&&!opts.save.includes(k));
+        for(const base of [original,builtIn]){
+            const text=buildPrompt({...req,lang},{...opts,...base,analyze:keys})[0].content;
+            const shape=JSON.parse(text.split('출력 구조 ').at(-1)).items[0];
+            assert.equal('variants' in shape,lang==='zh');
+            assert.equal('exam' in shape,lang==='en');
+            assert.doesNotMatch(text,/"type"|"extra"|"romaji"|HSKK|JPT|행동묘사/);
+            assert.match(text,/80–150.*3 at most/);
+            assert.match(text,/source order.*idioms intact/);
+            assert.match(text,/구어\/문어\/고어\/격식\/속어\/비속어\/성적표현/);
+            if(lang!=='en')assert.match(text,/훈음.*EACH.*phonetic/);
+        }
+        const raw=JSON.stringify({items:[{...row,usage:['행동묘사','성적표현'],extra:'x',romaji:'x'}]});
+        const [r]=parseResults(raw,{...req,lang},{...opts,analyze:keys});
+        assert.deepEqual(r.usage,['성적표현']);
+        assert.equal('exam' in r,lang==='en');
+        assert.ok(!('extra' in r)&&!('romaji' in r));
+    }
+});
+
+test('POS filters follow edits, retired notes survive JSON restore, old labels do not become custom tags',()=>{
+    const w=word(),s=w.senses[0];
+    w.lang='ja';
+    Object.assign(s,{extra:'예전 예문',romaji:'romaji',pos:'타동사',auto:['명사','일상회화','감정묘사','JPT']});
+    const before=structuredClone(w);
+    const catalog=tagCatalog([w],[]);
+    assert.deepEqual([...catalog.type.keys()],['동사']);
+    assert.deepEqual([...catalog.usage.keys()],['구어']);
+    assert.equal(catalog.custom.size,0);
+    assert.deepEqual(senseFilter({type:['동사'],usage:['구어']})(w),[s]);
+    assert.deepEqual(senseFilter({type:['명사']})(w),[]);
+    assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh,[before]);
+    assert.deepEqual(w,before);
+    editDetail('ja',s,'pos','명사');
+    assert.equal(senseFilter({type:['명사']})(w).length,1);
 });

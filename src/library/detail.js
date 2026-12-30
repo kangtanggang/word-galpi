@@ -6,8 +6,8 @@ import { esc, tags, extras, exampleHTML } from '../ui/view.js';
 function senseHTML(w,s,index,sharedReading){
     const pos=detailValue(w.lang,s,'pos');
     const labels=autoTags(w,s);
-    const metadata=labels.filter(t=>levels[w.lang].includes(t)||types.includes(t));
-    const other=labels.filter(t=>!metadata.includes(t));
+    const metadata=labels.filter(t=>levels[w.lang].includes(t)||(!pos&&types.includes(t)));
+    const other=labels.filter(t=>!metadata.includes(t)&&!types.includes(t));
     const info=[pos,...metadata.filter(t=>!pos.split(' · ').includes(t))].filter(Boolean);
     const examples=s.examples.map(ex=>ex.sentence||ex.translation||ex.literal||ex.source
         ?exampleHTML(w.lang,ex):ex.form?`<p class="hint">${esc(ex.form)}</p>`:'').join('');

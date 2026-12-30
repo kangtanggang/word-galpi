@@ -98,11 +98,11 @@ export function showSettings(a,afterSave){
     syncStudy();
     function render(){
         const l=draft[current],fields=fieldsFor(current);
-        const keys=Object.keys(fields);
+        const keys=Object.keys(fields),activeTags=tagKeys.filter(k=>keys.includes(k));
         const row=(k,label)=>`<div class="prefrow"><span>${label}</span>
           ${['ask','save'].map((col,i)=>`<input type="checkbox" aria-label="${fields[k]} ${i?'저장':'분석'}" id="${col}-${k}" ${l[i?'save':'analyze'].includes(k)?'checked':''}>`).join('')}</div>`;
         $('#level').innerHTML='<option value="">미설정</option>'+choices(['입문',...levels[current]],l.level);
-        $('#fields').innerHTML=`<p class="hint">표제어, 원문 표현, 품사, 기본 뜻, 원문은 항상 저장해요.</p>
+        $('#fields').innerHTML=`<p class="hint">표제어, 원문 표현, 품사, 기본 뜻, 원문은 항상 저장해요.${current==='zh'?' 다른 표기가 있으면 간체·번체도 함께 저장해요.':''}</p>
           <div class="fieldRows"><div class="prefrow prefHead"><b>선택 항목</b><b>분석</b><b>저장</b></div>
           ${keys.filter(k=>!tagKeys.includes(k)).map(k=>row(k,fields[k])).join('')}
           <div class="prefrow">
@@ -111,9 +111,10 @@ export function showSettings(a,afterSave){
             <input type="checkbox" aria-label="자동 태그 저장" id="save-tags">
           </div>
           <div id="autoTags" hidden>
-            ${tagKeys.map(k=>row(k,fields[k].replace(' 태그',''))).join('')}
-            <div id="exams" hidden><div class="two">${exams[current].map((name,i)=>check('exam'+i,name,l.exams.includes(name))).join('')}</div>
-            <p class="hint">시험 관련성은 AI 추정이며 실제 출제 빈도와 다를 수 있어요.</p></div>
+            ${activeTags.map(k=>row(k,fields[k].replace(' 태그',''))).join('')}
+            ${current==='en'?`<div id="exams" hidden><div class="two">${exams[current].map((name,i)=>check('exam'+i,name,l.exams.includes(name))).join('')}</div>
+            </div>`:''}
+            <p class="hint">난이도${current==='en'?'와 시험 관련성은':'는'} AI 추정이에요.${current==='en'?' 실제 출제 빈도와 다를 수 있어요.':''}</p>
           </div></div>
           <label><span class="bar"><span>추가 분석 지시 · ${languages[current]} 프리셋 공통</span>
             <small id="instructionCount"></small></span>
@@ -140,15 +141,15 @@ export function showSettings(a,afterSave){
             save(k).disabled=!ask(k).checked;
             if(save(k).disabled)save(k).checked=false;
         }
-        const selectedTags=()=>tagKeys.filter(k=>ask(k).checked);
+        const selectedTags=()=>activeTags.filter(k=>ask(k).checked);
         function syncTags(){
             const active=selectedTags(),saved=active.filter(k=>save(k).checked);
             ask('tags').checked=active.length>0;
             save('tags').disabled=!active.length;
             save('tags').checked=!!active.length&&saved.length===active.length;
             save('tags').indeterminate=!!saved.length&&saved.length!==active.length;
-            $('#tagCount').textContent=active.length+'/'+tagKeys.length;
-            $('#exams').hidden=!ask('exam').checked;
+            $('#tagCount').textContent=active.length+'/'+activeTags.length;
+            if(ask('exam'))$('#exams').hidden=!ask('exam').checked;
         }
         for(const k of keys){
             ask(k).onchange=()=>{syncRow(k);syncTags();};
@@ -156,14 +157,14 @@ export function showSettings(a,afterSave){
             syncRow(k);
         }
         // Restore the previous subset if the group was switched off by mistake.
-        let previous=['level','type','usage'],saved=[];
+        let previous=['level','usage'],saved=[];
         ask('tags').onchange=()=>{
             const on=ask('tags').checked;
             if(!on){
                 previous=selectedTags();
                 saved=previous.filter(k=>save(k).checked);
             }
-            for(const k of tagKeys){
+            for(const k of activeTags){
                 ask(k).checked=on&&previous.includes(k);
                 save(k).checked=on&&saved.includes(k);
                 syncRow(k);

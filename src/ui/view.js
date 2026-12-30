@@ -1,5 +1,5 @@
 import { detailValue } from '../domain/words.js';
-import { fieldsFor, detailKeys } from '../domain/language.js';
+import { detailFields, detailKeys } from '../domain/language.js';
 
 export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export const options=(obj,current)=>Object.entries(obj).map(([id,name])=>`<option value="${esc(id)}" ${String(current)===id?'selected':''}>${esc(name)}</option>`).join('');
@@ -18,14 +18,15 @@ export function marked(sentence,form){
     return out+esc(sentence.slice(pos));
 }
 export function extras(lang,data,action=()=>'',keys=detailKeys(lang)){
-    const fields=fieldsFor(lang);
+    const fields=detailFields(lang);
     return keys.map(id=>{
         const value=detailValue(lang,data,id);
+        if(id==='variants'&&value)return `<div class="fact"><b>다른 표기</b> <span lang="zh">${esc(value)}</span></div>`;
         return value?`<div class="fact"><div class="bar"><b>${fields[id]}</b>${action(id)}</div>${esc(value)}</div>`:'';
     }).join('');
 }
 export function exampleHTML(lang,ex,action=()=>''){
-    return `<div class="excerpt"><div class="example" lang="${esc(lang)}">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${action('translation')}${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">${action('literal')}직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
+    return `<div class="excerpt"><div class="example" lang="${esc(lang)}">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${action('translation')}${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">${action('literal')}구문별 해석 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
 }
 export function tagPicker(a,selected=new Set()){
     const area=a.$('#userTags');

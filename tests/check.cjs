@@ -295,7 +295,7 @@ try{
     await click('#cardback');await click('#cardgap');await click('#typing');await click('#apply');
     await loc('#matches').waitFor();await shot('list');
     assert.equal(await loc('.item .tag,.item small').count(),0);
-    assert.doesNotMatch(await loc('.list').innerText(),/영어|시험|행동묘사|B2/);
+    assert.doesNotMatch(await loc('.list').innerText(),/영어|시험|고어|B2/);
     await click('#export');
     const dl=page.waitForEvent('download');await click('#backup');
     const backup=await (await dl).path();
@@ -306,7 +306,7 @@ try{
     assert.match(glimpse.senses[0].pairs,/catch a glimpse/);
     assert.equal(glimpse.senses[0].pos,'명사 · 셀 수 있음');
     assert.deepEqual(glimpse.auto,[]);
-    assert.ok(glimpse.senses[0].auto.includes('명사'));
+    assert.ok(!glimpse.senses[0].auto.includes('명사'));
     for(const word of data.words)assert.ok(['모음','연습'].every(tag=>word.tags.includes(tag)));
     assert.ok(data.words.every(w=>w.tags.includes('시험')&&w.senses[0].cards.every(c=>c.due>0)&&w.senses[0].examples.length===1));
     const tsv=page.waitForEvent('download');await click('#anki');
@@ -554,7 +554,7 @@ try{
     // Capture the complete language section at each width, including rows below the fold.
     const viewport=page.viewportSize();
     await page.setViewportSize({...viewport,height:1700});
-    for(const [lang,rows] of [['ja',11],['zh',11],['en',10]]){
+    for(const [lang,rows] of [['ja',9],['zh',9],['en',9]]){
         await loc('#lang').selectOption(lang);
         for(const id of ['pairs','origin']){
             assert.equal(await loc('#ask-'+id).isChecked(),true);
@@ -564,8 +564,9 @@ try{
         assert.equal(await loc('#ask-synonyms,#save-synonyms,#ask-antonyms,#save-antonyms').count(),0);
         assert.equal(await loc('#ask-classifier,#ask-separable,#ask-polyphone').count(),0);
         assert.equal(await loc('#ask-honorific,#save-honorific').count(),0);
-        if(lang==='ja')assert.equal(await loc('#ask-romaji').count(),1);
-        if(lang==='zh')assert.equal(await loc('#ask-variants').count(),1);
+        assert.equal(await loc('#ask-romaji,#ask-variants,#ask-type,#ask-extra').count(),0);
+        assert.equal(await loc('#ask-exam').count(),lang==='en'?1:0);
+        assert.equal(await loc('#ask-literal').getAttribute('aria-label'),'구문별 해석 분석');
         assert.equal(await loc('#ask-relations').getAttribute('aria-label'),'유의어·반의어 분석');
         assert.equal(await loc('#save-relations').isDisabled(),true);
         await shot('settings-'+lang,loc('#generalPanel > details').first());
@@ -578,7 +579,7 @@ try{
     assert.equal(await loc('#save-nuance').isChecked(),true);
     assert.equal(await loc('#ask-pairs').getAttribute('aria-label'),'함께 쓰이는 표현 분석');
     assert.equal(await loc('#ask-family').getAttribute('aria-label'),'변화형·파생어 분석');
-    assert.equal(await loc('#tagCount').textContent(),'3/4');
+    assert.equal(await loc('#tagCount').textContent(),'2/3');
     assert.equal(await loc('#autoTags').isVisible(),false);
     await click('#save-origin');
     await click('#ask-family');await click('#save-family');
@@ -604,7 +605,7 @@ try{
     await loc('#lang').selectOption('ja');
     assert.equal(await loc('#ask-transitivity').count(),0);
     assert.equal(await loc('#ask-family').getAttribute('aria-label'),'활용형·파생어 분석');
-    assert.equal(await loc('#ask-exam').isChecked(),false);
+    assert.equal(await loc('#ask-exam').count(),0);
     await loc('#level').selectOption('N4');await click('#apply');await click('#close');
     for(const [i,lang] of [[1,'ja'],[2,'zh']]){
         await loc('nav button').nth(i).click();await click('#preview');
@@ -698,10 +699,10 @@ try{
     await click('#manual');await loc('#lang').selectOption('zh');
     await loc('#term').fill('行');await loc('#meaning0').fill('가다');
     await makeTag('#tags','필수');await click('#fav');
-    await loc('#pos0').fill('동사');await pickTag('#autoTags0','동사');await pickTag('#autoTags0','행동묘사');
+    await loc('#pos0').fill('동사');await pickTag('#autoTags0','고어');
     await addDetail(0,'reading');await loc('#reading0').fill('xíng');
     await click('#addSense');await loc('#meaning1').fill('줄');
-    await loc('#pos1').fill('명사');await pickTag('#autoTags1','명사');
+    await loc('#pos1').fill('명사');
     await addDetail(1,'reading');
     await loc('#reading1').fill('háng');await click('#save');
     const polyphone=loc('.item').filter({hasText:'行'});
@@ -710,7 +711,7 @@ try{
     await polyphone.click();
     await loc('#editWord').waitFor();
     assert.equal(await loc('.sense').count(),2);
-    assert.deepEqual(await loc('.sense .tag').allTextContents(),['행동묘사']);
+    assert.deepEqual(await loc('.sense .tag').allTextContents(),['고어']);
     assert.equal(await loc('main [aria-label="즐겨찾기"]').count(),1);
     assert.equal(await loc('h1 [aria-label="즐겨찾기"]').evaluate(el=>getComputedStyle(el).fontSize),'14px');
     assert.ok(await loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -727,8 +728,8 @@ try{
     await shot('edit-tag-menu');
     assert.equal(await loc('#tags .tagChoices').getByRole('button',{name:'시험',exact:true}).count(),0);
     await loc('#tags .tagChoices').getByRole('button',{name:'연습',exact:true}).click();
-    await removeTag('#autoTags0','행동묘사').click();
-    assert.equal(await removeTag('#autoTags1','명사').count(),1);
+    await removeTag('#autoTags0','고어').click();
+    assert.equal(await removeTag('#autoTags1','명사').count(),0);
     await makeTag('#tags','<test>, '+'가'.repeat(40));
     assert.equal(await loc('#tags test').count(),0);
     assert.ok(await loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -737,11 +738,11 @@ try{
     assert.equal(await loc('#reading1').count(),0);
     await click('#back');
     await click('#toList');await click('#filters');
-    await selectTag('필수');await selectTag('행동묘사');
+    await selectTag('필수');await selectTag('고어');
     assert.doesNotMatch(await polyphone.innerText(),/줄|háng/);
     await selectTag('명사');
     assert.equal(await loc('.item').count(),0);
-    await selectTag('행동묘사');
+    await selectTag('고어');
     assert.doesNotMatch(await polyphone.innerText(),/가다|xíng/);
     await click('#multi');await click('#pickAll');await click('#bulkTags');
     await click('#addTag');await loc('#newTag').fill('공부');
@@ -755,13 +756,13 @@ try{
     await click('#library');await click('#export');
     const filteredDownload=page.waitForEvent('download');await click('#anki');
     const filteredText=fs.readFileSync(await (await filteredDownload).path(),'utf8');
-    assert.match(filteredText,/háng/);assert.doesNotMatch(filteredText,/xíng|행동묘사/);
+    assert.match(filteredText,/háng/);assert.doesNotMatch(filteredText,/xíng|고어/);
     const fullDownload=page.waitForEvent('download');await click('#backup');
     const full=JSON.parse(fs.readFileSync(await (await fullDownload).path(),'utf8'));
     const savedWord=full.words.find(w=>w.term==='行');
     assert.deepEqual(savedWord.tags,['필수','공부']);
     assert.deepEqual(savedWord.senses.map(s=>s.cards.length),[1,2]);
-    assert.deepEqual(savedWord.senses.map(s=>s.auto),[['동사','행동묘사'],['명사']]);
+    assert.deepEqual(savedWord.senses.map(s=>s.auto),[['고어'],[]]);
     await click('#library');await polyphone.click();
     await loc('#allSenses').waitFor();assert.equal(await loc('.sense').count(),1);
     await click('#allSenses');assert.equal(await loc('.sense').count(),2);
@@ -863,7 +864,20 @@ try{
     await click('#pick1');await click('#save');
     assert.deepEqual(await loc('.flash [lang=zh]').allTextContents(),['问','哥哥']);
     await click('#read');
-    await chineseSelection(3,true);
+    await click('.galpi-open');await setScope('word');
+    await searchFor('問','1개 표현');
+    assert.equal(await loc('.item .term').innerText(),'问');
+    await click('#close');
+    await chineseSelection(3);
+    assert.match(await loc('.result').first().innerText(),/问 표기도 단어장에 있어요/);
+    assert.equal(await loc('#dest0,#keep0_variants').count(),0);
+    await click('#save');await click('#read');await click('.galpi-open');
+    for(const q of ['问','問','묻다','wen']){
+        await searchFor(q,'2개 표현');
+        assert.deepEqual((await loc('.item .term').allTextContents()).sort(),['問','问']);
+    }
+    await click('#close');
+    await chineseSelection(4,true);
     assert.equal(await loc('#lang').inputValue(),'zh');
     assert.equal(await loc('#range').inputValue(),'1');
     assert.equal(await loc('#text').inputValue(),'前辈请我喝了咖啡。');
@@ -879,7 +893,7 @@ try{
     await click('#analyze');
     assert.equal(await loc('.result .term').first().innerText(),'咖啡');
     await click('#save');await click('#read');
-    await chineseSelection(4);
+    await chineseSelection(5);
     assert.equal(await loc('.result .term').first().innerText(),'请…喝');
     assert.deepEqual(errors,[]);console.log(mobile?'mobile passed':'desktop passed');await page.close();
  }

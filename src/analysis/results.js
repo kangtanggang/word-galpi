@@ -1,4 +1,5 @@
 import { learningInfo, bindSaveOptions } from './save-options.js';
+import { savedSpellings } from '../domain/chinese.js';
 import { wordKey, unique, splitTags } from '../domain/text.js';
 import { makeWord, appendRow } from '../domain/words.js';
 import { esc, input, tagPicker } from '../ui/view.js';
@@ -18,9 +19,12 @@ export async function results(a,session){
         return;
     }
     if(!a.dialog.open)return;
+    const spellings=savedSpellings(rows,db.keys());
     const existing=rows.map(r=>previous.get(wordKey(r)));
     const html=rows.map((r,i)=>{
         const old=existing[i];
+        const other=spellings.get(r);
+        const notice=other?`<p class="hint"><span lang="zh">${esc(other.join(', '))}</span> 표기도 단어장에 있어요. 예문과 복습 기록은 따로 저장해요.</p>`:'';
         const dup=old?`<label class="destination">이미 저장된 표현 · 저장할 위치
             <select id="dest${i}"><option value="">기존 뜻 또는 새 뜻 선택</option>
             ${old.senses.map((s,j)=>`<option value="${s.id}">${j+1}. ${esc(s.meaning)} · 예문 ${s.examples.length}개</option>`).join('')}
@@ -29,7 +33,7 @@ export async function results(a,session){
         return `<div class="result page"><input class="choose" id="pick${i}" aria-label="${esc(r.term)} 선택" type="checkbox" ${items[i].picked?'checked':''}>
         <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}${r.componentOf?' · '+esc(r.componentOf)+' 구성 어휘':''}</small>
         ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${esc(r.meaning)}</span></summary>
-        ${learningInfo(r,items[i],i)}
+        ${notice}${learningInfo(r,items[i],i)}
         </details>${dup}</div>`;
     }).join('');
     show(`<div class="bar"><h2>분석한 표현 <small>${rows.length}</small></h2><button class="plain" id="selectAll">전체 선택</button></div>

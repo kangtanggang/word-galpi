@@ -4,16 +4,16 @@ export const levels={
     ja:['N5','N4','N3','N2','N1'],
     zh:['HSK 1','HSK 2','HSK 3','HSK 4','HSK 5','HSK 6','HSK 7–9']
 };
-export const exams={en:['TOEIC','TOEFL','IELTS','TEPS','GRE'],ja:['JLPT','JPT','EJU'],zh:['HSK','HSKK','BCT']};
-export const selectedExams=(lang,ids)=>exams[lang].filter(name=>ids.includes(name));
-export const situations='일상회화 문어체 격식체 감정묘사 행동묘사 외모묘사 대화 연애 갈등 전투 판타지 고어 속어 비속어 성적표현'.split(' ');
+export const exams={en:['TOEIC','TOEFL','IELTS','TEPS','GRE'],ja:[],zh:[]};
+export const selectedExams=(lang,ids=[])=>exams[lang].filter(name=>ids.includes(name));
+export const situations='구어 문어 고어 격식 속어 비속어 성적표현'.split(' ');
 export const types='명사 대명사 동사 형용사 부사 전치사 조사 접속사 감탄사 숙어 구동사 관용구 연어 성어 의성어 의태어 기타'.split(' ');
-const tagFields={level:'난이도 태그',type:'어휘 유형 태그',usage:'사용 상황 태그',exam:'시험 관련 태그'};
-export const tagKeys=Object.keys(tagFields);
+const tagFields={level:'난이도 태그',usage:'사용 특성 태그'};
+export const tagKeys=[...Object.keys(tagFields),'exam'];
 
 export function libraryView(input={}){
     const groups={};
-    for(const id of [...tagKeys,'custom']){
+    for(const id of ['level','type','usage','exam','custom']){
         const tags=input.groups?.[id];
         groups[id]=Array.isArray(tags)?[...new Set(tags.filter(t=>typeof t==='string'&&t))]:[];
     }
@@ -21,40 +21,40 @@ export function libraryView(input={}){
         star:input.star===true,tagMode:input.tagMode==='all'?'all':'any',groups};
 }
 export const optional={
-    reading:'발음', translation:'원문 번역',literal:'직역',nuance:'뉘앙스·용법',
-    relations:'유의어·반의어',pairs:'함께 쓰이는 표현',extra:'추가 예문',origin:'어원',family:'파생어',
+    reading:'발음', translation:'원문 번역',literal:'구문별 해석',nuance:'뉘앙스·용법',
+    relations:'유의어·반의어',pairs:'함께 쓰이는 표현',origin:'어원',family:'파생어',
     ...tagFields
 };
 export const languageFields={
-    en:{family:'변화형·파생어'},
-    ja:{family:'활용형·파생어',romaji:'로마자'},
-    zh:{variants:'간체·번체'}
+    en:{family:'변화형·파생어',exam:'시험 관련 태그'},
+    ja:{family:'활용형·파생어'}
 };
 export const fieldsFor=lang=>({...optional,...languageFields[lang],reading:{en:'IPA 발음',ja:'후리가나',zh:'성조 포함 병음'}[lang]});
 const nonDetails=['translation','literal',...tagKeys];
-export const detailKeys=lang=>Object.keys(fieldsFor(lang)).filter(id=>!nonDetails.includes(id));
+// Old notes can still be opened and edited without requesting them again.
+export const detailFields=lang=>({...(lang==='zh'?{variants:'간체·번체'}:{}),...fieldsFor(lang),extra:'추가 예문',...(lang==='ja'?{romaji:'로마자'}:{})});
+export const detailKeys=lang=>Object.keys(detailFields(lang)).filter(id=>!nonDetails.includes(id));
 
 // Combine each column independently. Reading existing preferences never writes them to disk.
 const mergedFields=new Map([
     ['related','pairs'],['inflection','family'],['register','nuance'],['caution','nuance'],
     ['synonyms','relations'],['antonyms','relations'],['separable','nuance'],['polyphone','nuance']
 ]);
-const retiredFields=new Set(['count','transitivity','classifier','honorific']);
-function mergedOptions(ids){
+function mergedOptions(ids,lang){
     if(!Array.isArray(ids))return ids;
-    const current=ids.filter(id=>!retiredFields.has(id))
-        .map(id=>mergedFields.get(id)??id);
-    return [...new Set(current)];
+    const current=ids.map(id=>mergedFields.get(id)??id);
+    const fields=fieldsFor(lang);
+    return [...new Set(current)].filter(id=>Object.hasOwn(fields,id));
 }
 
 export function prefs(input={}) {
-    const defaultSave=['reading','translation','nuance','level','type','usage'];
+    const defaultSave=['reading','translation','nuance','level','usage'];
     const defaultAnalyze=[...defaultSave,'pairs','origin'];
     const langs={};
     for(const l of Object.keys(languages)){
         const opts={level:'',analyze:defaultAnalyze,save:defaultSave,exams:[...exams[l]],prompt:'',...input.langs?.[l]};
         if(Array.isArray(opts.exams)&&opts.exams.every(name=>typeof name==='string'))opts.exams=selectedExams(l,opts.exams);
-        langs[l]={...opts,analyze:mergedOptions(opts.analyze),save:mergedOptions(opts.save)};
+        langs[l]={...opts,analyze:mergedOptions(opts.analyze,l),save:mergedOptions(opts.save,l)};
     }
     return {enabled:true,profile:'',mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false,studyLimit:20, ...input,langs};
 }

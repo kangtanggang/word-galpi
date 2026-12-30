@@ -16,19 +16,19 @@ export const sections = {
         text:'일부만 선택해도 함께 익혀야 할 의미 단위로 묶는다. 단독으로 의미 없는 조각은 추천하지 않는다.'
     },
     meaning: {
-        title:'기본 어휘 정보', revision:2,
-        text:'이 문맥에서 쓰인 뜻을 사전식으로 짧게 쓴다.'
+        title:'기본 어휘 정보', revision:3,
+        text:'Give a concise dictionary-style gloss with closely related Korean equivalents for this sense only.'
     },
     nuance: {
-        title:'뉘앙스 분석', revision:2, fields:['nuance'],
-        text:'같은 언어의 비슷한 표현 하나와 비교해 어감 차이를 설명한다. 번역 반복과 인물 심리 추측은 피한다.'
+        title:'뉘앙스 분석', revision:3, fields:['nuance'],
+        text:'Contrast one or two close expressions in the same language. Avoid translation repeats and speculation about characters.'
     },
     details: {
-        title:'선택 학습 정보', revision:2, fields:['relations','pairs','extra','origin','family'],
+        title:'선택 학습 정보', revision:2, fields:['relations','pairs','origin','family'],
         text:'부가 정보는 이 뜻에 맞는 것만 쓴다.'
     },
     tags: {
-        title:'난이도와 태그', revision:2, fields:['level','usage','exam','type'],
+        title:'난이도와 태그', revision:2, fields:['level','usage','exam'],
         text:'난이도는 낱말이 아니라 표현 전체의 뜻을 기준으로 추정한다.'
     },
     en: {

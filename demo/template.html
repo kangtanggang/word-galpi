@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="ko">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>갈피 · 단어장 체험</title>
@@ -30,6 +31,8 @@ footer{margin:17px auto;text-align:center;color:#55617a;font-size:13px}
 @media(max-width:550px){.mes_text{font-size:19px}header small{font-size:12px;margin-left:6px;padding-left:6px}.galpi-open{font-size:14px;padding:9px 10px}h1{font-size:22px}.foot{display:block}.foot button{margin-top:12px;width:100%}}
 nav{margin:8px 0 14px}nav button{border:0;background:none;padding:6px;color:#526180;cursor:pointer;font:14px inherit}nav button.on{color:#1c315f;box-shadow:0 2px #1c315f;font-weight:bold}em{cursor:text}#preview{background:#1c315f;color:#fff}
 </style>
+</head>
+<body>
 <main>
 <article>
 <header><div><strong>갈피</strong><small>{{VERSION}} 체험판</small></div><div id="extensionsMenu"></div></header>
@@ -49,6 +52,8 @@ const samples=[
     ['站台','林','他<em>忍不住</em>笑了出来。','그는 웃음을 참지 못하고 웃음을 터뜨렸다.',[
         ['忍不住','忍不住','동사','참지 못하다','rěn bu zhù','不想忍은 참을 뜻이 없음을, 忍不住는 억누르려 해도 뜻대로 되지 않음을 나타내요.','HSK 4']]]
 ];
+const traditionalExample=['','林','我<em>問</em>了她。','나는 그녀에게 물었다.',[
+    ['問','問','동사','묻다','wèn','詢問보다 일상적인 질문에 널리 써요.','HSK 1']]];
 const chineseExamples=[
     ['','林','他有点吃<em>醋</em>了。','그는 조금 질투가 났다.',[
         ['吃醋','吃醋','관용구','질투하다','chī cù','직역하면 ‘식초를 먹다’예요. 嫉妒보다 구어적이고 연애 관계에서 느끼는 질투를 장난스럽게 표현할 때도 써요.','HSK 5'],
@@ -67,7 +72,7 @@ function choose(i){
     document.querySelectorAll('nav button').forEach((btn,j)=>btn.classList.toggle('on',i===j));
     chat.innerHTML='<div class="mes" mesid="0"><div class="ch_name">'+name+'</div><div class="mes_text"><p>'+sentence+'</p></div></div>';
     if(i===0)chat.innerHTML+='<div class="mes" mesid="1"><div class="ch_name">Mira</div><div class="mes_text"><p>She tried to <em>catch her breath</em>.</p></div></div>';
-    if(i===2)for(const sample of chineseExamples)chat.innerHTML+='<div class="mes" mesid="0"><div class="ch_name">林</div><div class="mes_text"><p>'+sample[2]+'</p></div></div>';
+    if(i===2)for(const sample of [...chineseExamples,traditionalExample])chat.innerHTML+='<div class="mes" mesid="0"><div class="ch_name">林</div><div class="mes_text"><p>'+sample[2]+'</p></div></div>';
     if(i===2)chat.innerHTML+='<div class="mes" mesid="2"><div class="ch_name">林 · 한국어 번역</div><div class="mes_text"><p>역에 일찍 도착했다.</p><p>선배가 <em>커피</em>를 <em>사줬다</em>.</p></div></div>';
 }
 document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>choose(i));
@@ -100,11 +105,11 @@ const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[curren
             return {content:JSON.stringify({items})};
         }
         const sample=context.includes('breath')?['','Mira','She tried to catch her breath.','그녀는 숨을 고르려 했다.',[["catch one's breath",'catch her breath','관용구','숨을 고르다','','catch your breath는 호흡을 되찾는 순간을, breathe는 숨을 쉬는 동작을 가리켜요.','B1']]]:samples[current];
-        const example=chineseExamples.find(s=>context.includes(s[2].replace(/<\/?em>/g,'')))||sample;
+        const example=[...chineseExamples,traditionalExample].find(s=>context.includes(s[2].replace(/<\/?em>/g,'')))||sample;
         const entries=example[4].map(([term,form,pos,meaning,reading,nuance,level])=>({term,form,pos,meaning,reading,nuance,level,
-            ...(term==='linger'?{relations:'유의어 stay on — 더 머무르다 / 반의어 leave promptly — 곧바로 떠나다',pairs:'linger in the doorway — 문간에서 발길을 떼지 못하다 / linger a little longer — 조금 더 머무르다',family:'lingerer (명사) 오래 머무르는 사람'}:{}),
+            ...(term==='linger'?{relations:'유의어 stay — 머무르다. 시간적 여운이 적다',pairs:'linger in the doorway — 문간에서 발길을 떼지 못하다 / linger a little longer — 조금 더 머무르다',family:'lingerer (명사) 오래 머무르는 사람'}:{}),
             ...(term==='glimpse'?{pairs:'catch a glimpse of — 잠깐 보다'}:{}),
-            translation:example[3],usage:['행동묘사'],sentence:example[2].replace(/<\/?em>/g,''),primary:form.toLowerCase().includes(focus.toLowerCase())||focus.includes(form)}));
+            literal:term==='linger'?'He(그는) / lingered by the window(창가에 한동안 머물렀다) / hoping for one more glimpse of her(그녀를 한 번 더 보길 바라며)':'',translation:example[3],usage:term==='linger'?['문어']:[],variants:term==='问'?'問':term==='問'?'问':'',sentence:example[2].replace(/<\/?em>/g,''),primary:form.toLowerCase().includes(focus.toLowerCase())||focus.includes(form)}));
         if(!entries.some(e=>e.primary))throw Error('체험판에서는 밑줄 친 예시 표현만 선택해 주세요.');
         return {content:JSON.stringify({items:entries.sort((a,b)=>Number(b.primary)-Number(a.primary))})};
     }}
@@ -112,4 +117,6 @@ const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[curren
 </script>
 <script>
 /*EXTENSION*/
-</script></html>
+</script>
+</body>
+</html>

@@ -40,13 +40,16 @@ function componentOf(unit,whole){
     });
 }
 
-export function selectUnits(candidates,{text,focus,scope,limit,levels,level}){
+export function selectUnits(candidates,{text,focus,scope,limit,levels,level,sourceScope,sentenceOnly}){
+    const translated=sourceScope!==undefined;
     const valid=candidates.filter(item=>{
         if(!containsParts(item.sentence,item.parts))return false;
-        item.direct=touches(text,focus,item.sentence,item.parts);
+        if(translated&&!sourceScope.includes(item.sentence))return false;
+        item.direct=translated?item.primary:touches(text,focus,item.sentence,item.parts);
         return true;
     });
     const direct=valid.filter(item=>item.direct);
+    if(translated&&!direct.length)throw Error('번역문에 대응하는 원문 표현을 찾지 못했어요. 선택한 부분과 원문 범위를 확인해 주세요.');
     if(!direct.length)throw Error('선택한 부분과 겹치는 원문 표현을 찾지 못했어요. 범위와 모델 응답을 확인해 주세요.');
     const selected=[],components=[],suggestions=[];
     for(const item of valid){
@@ -57,7 +60,7 @@ export function selectUnits(candidates,{text,focus,scope,limit,levels,level}){
             row.componentOf=parent.row.term;
             components.push(row);
         }else if(item.direct)selected.push(row);
-        else if(scope&&containsParts(scope,parts)){
+        else if(scope&&containsParts(scope,parts)&&(!translated||!sentenceOnly||direct.some(d=>d.sentence===item.sentence))){
             const rank=levels.indexOf(item.level);
             if(rank<0||rank>levels.indexOf(level))suggestions.push(row);
         }

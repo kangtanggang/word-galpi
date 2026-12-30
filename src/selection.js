@@ -6,7 +6,7 @@ export function capture(range, context) {
     if (!msg || el.closest('a,button,input,textarea,select,[contenteditable=true],pre,code,summary,[role=button]')) return;
     const term = range.toString().trim();
     if (!term || term.length>1000 || !/[\p{L}\p{N}]/u.test(term)) return;
-    const p = el.closest('p,li,blockquote');
+    const p = el.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6');
     const block = p && msg.contains(p) ? p : msg;
     const before = document.createRange();
     before.selectNodeContents(block);
@@ -31,8 +31,10 @@ export function capture(range, context) {
         if(last) sentence=paragraph.slice(parts.containing(offset)?.index??0,last.index+last.segment.length);
     }
     const id=msg.closest('.mes')?.getAttribute('mesid');
+    const record=context().chat?.[id];
     return {term,sentence:sentence.trim(),paragraph:paragraph.trim(),message:msg.innerText.trim()||paragraph,
-        source:String(context().chat?.[id]?.name||'').slice(0,150)};
+        source:String(record?.name||'').slice(0,150),original:record?.mes,display:record?.extra?.display_text,
+        block:el.closest('p,li,blockquote,[data-original],[lang],div')};
 }
 
 export function listen(ui,context,launch) {

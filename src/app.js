@@ -136,7 +136,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
     }
     async function openSelection(){
         const mod=await import('./analysis/lookup.js');
-        if(dialog.open)mod.lookup(a);
+        if(dialog.open)await mod.lookup(a);
     }
     async function closeDialog(){
         if(saving||!canLeave())return;

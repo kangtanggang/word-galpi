@@ -839,12 +839,15 @@ try{
     assert.equal(await loc('#lookupPreset').inputValue(),'-1');
     await click('#close');
     await loc('nav button').nth(2).click();
-    async function chineseSelection(index){
+    async function chineseSelection(index,preview=false){
         await loc('#chat em').nth(index).evaluate(el=>{
+            el.scrollIntoView({block:'center'});
             const r=document.createRange();r.selectNodeContents(el);
             const s=getSelection();s.removeAllRanges();s.addRange(r);
         });
-        await click('.chip');await loc('#mode').selectOption('0');await click('#analyze');
+        await click('.chip');await loc('#mode').selectOption('0');
+        if(preview)return;
+        await click('#analyze');
         await loc('#save').waitFor();
     }
     await chineseSelection(1);
@@ -859,6 +862,25 @@ try{
     assert.deepEqual(await loc('.result summary .term').allTextContents(),['问','哥哥']);
     await click('#pick1');await click('#save');
     assert.deepEqual(await loc('.flash [lang=zh]').allTextContents(),['问','哥哥']);
+    await click('#read');
+    await chineseSelection(3,true);
+    assert.equal(await loc('#lang').inputValue(),'zh');
+    assert.equal(await loc('#range').inputValue(),'1');
+    assert.equal(await loc('#text').inputValue(),'前辈请我喝了咖啡。');
+    await shot('translated',loc('dialog'));
+    await click('#previewPrompt summary');
+    await loc('.promptPreview').filter({hasText:'선배가 커피를 사줬다'}).waitFor();
+    const translatedPreview=await loc('.promptPreview').innerText();
+    assert.match(translatedPreview,/선배가 커피를 사줬다/);
+    assert.doesNotMatch(translatedPreview,/역에 일찍|车站/);
+    await loc('#range').selectOption('2');
+    assert.match(await loc('#text').inputValue(),/车站/);
+    await loc('#range').selectOption('1');
+    await click('#analyze');
+    assert.equal(await loc('.result .term').first().innerText(),'咖啡');
+    await click('#save');await click('#read');
+    await chineseSelection(4);
+    assert.equal(await loc('.result .term').first().innerText(),'请…喝');
     assert.deepEqual(errors,[]);console.log(mobile?'mobile passed':'desktop passed');await page.close();
  }
  if(part&&part!=='host')return;
@@ -972,6 +994,40 @@ try{
  await page.locator('#dest0').waitFor();
  assert.equal(await page.locator('.result .term').first().textContent(),'give up');
  await click('#close');
+ assert.ok(!assets.includes('src/domain/align.js'));
+ const originalReads=notebookReads();
+ await page.evaluate(()=>{
+    ctx.chat[0]={name:'Test',mes:'I walked home.\n\nMy friend bought me coffee.',extra:{display_text:'나는 집으로 걸어갔다.\n\n친구가 커피를 사줬다.'}};
+    document.querySelector('.mes_text').innerHTML='<p>나는 집으로 걸어갔다.</p><p>친구가 <em>커피</em>를 사줬다.</p>';
+    ctx.ConnectionManagerRequestService.sendRequest=async(id,messages)=>{
+        requests.push({id,messages});
+        return {content:JSON.stringify({items:[{primary:true,term:'coffee',form:'coffee',sentence:'My friend bought me coffee.',pos:'명사',meaning:'커피'}]})};
+    };
+ });
+ await page.locator('em').dblclick();await page.locator('.chip').waitFor();
+ assert.ok(!assets.includes('src/domain/align.js'));
+ await click('.chip');await page.locator('#text').waitFor();
+ assert.ok(assets.includes('src/domain/align.js'));
+ assert.equal(notebookReads(),originalReads);
+ assert.equal(await page.locator('#text').inputValue(),'My friend bought me coffee.');
+ await click('#previewPrompt summary');
+ await page.locator('.promptPreview').filter({hasText:'친구가 커피를 사줬다'}).waitFor();
+ const reversePreview=await page.locator('.promptPreview').textContent();
+ assert.doesNotMatch(reversePreview,/walked home|집으로/);
+ assert.equal(await page.evaluate(()=>requests.length),2);
+ await click('#analyze');await page.locator('#save').waitFor();
+ assert.equal(await page.evaluate(()=>requests.length),3);
+ assert.equal(reversePreview,await page.evaluate(()=>requests.at(-1).messages.map(m=>m.role+'\n'+m.content).join('\n\n')));
+ await click('#close');
+ await page.evaluate(()=>{ctx.chat[0].mes=ctx.chat[0].extra.display_text;});
+ await page.locator('em').dblclick();await click('.chip');
+ assert.equal(await page.locator('#text').inputValue(),'');
+ assert.ok(await page.locator('#analyze').isDisabled());
+ await page.locator('#text').fill('友達がコーヒーをおごってくれた。');
+ assert.equal(await page.locator('#lang').inputValue(),'ja');
+ assert.ok(await page.locator('#analyze').isEnabled());
+ await click('#cancel');
+ assert.equal(await page.evaluate(()=>requests.length),3);
  assets.length=0;
  await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('.item').waitFor();
  assert.match(await page.locator('.item').innerText(),/give up/);

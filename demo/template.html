@@ -68,6 +68,7 @@ function choose(i){
     chat.innerHTML='<div class="mes" mesid="0"><div class="ch_name">'+name+'</div><div class="mes_text"><p>'+sentence+'</p></div></div>';
     if(i===0)chat.innerHTML+='<div class="mes" mesid="1"><div class="ch_name">Mira</div><div class="mes_text"><p>She tried to <em>catch her breath</em>.</p></div></div>';
     if(i===2)for(const sample of chineseExamples)chat.innerHTML+='<div class="mes" mesid="0"><div class="ch_name">林</div><div class="mes_text"><p>'+sample[2]+'</p></div></div>';
+    if(i===2)chat.innerHTML+='<div class="mes" mesid="2"><div class="ch_name">林 · 한국어 번역</div><div class="mes_text"><p>역에 일찍 도착했다.</p><p>선배가 <em>커피</em>를 <em>사줬다</em>.</p></div></div>';
 }
 document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>choose(i));
 choose(0);
@@ -85,9 +86,19 @@ window.GALPI_OFFLINE_DEMO={files};
 let extensionSettings={};
 try{extensionSettings=JSON.parse(localStorage.getItem('galpi2-preview')||'{}');}catch{}
 extensionSettings.connectionManager={selectedProfile:'demo',profiles:[{name:'예시 응답',id:'demo'}]};
-const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[current][1]},{name:'Mira'}],
+const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[current][1]},{name:'Mira'},
+    {name:'林',mes:'我很早就到车站了。\n\n前辈请我喝了咖啡。',extra:{display_text:'역에 일찍 도착했다.\n\n선배가 커피를 사줬다.'}}],
     ConnectionManagerRequestService:{async sendRequest(id,messages){
-        const {focus,context}=JSON.parse(messages.at(-1).content);
+        const {focus,context,translated}=JSON.parse(messages.at(-1).content);
+        if(translated){
+            const coffee={primary:true,sentence:'前辈请我喝了咖啡。',translation:'선배가 커피를 사줬다.'};
+            const entries={
+                '커피':{term:'咖啡',form:'咖啡',pos:'명사',meaning:'커피',reading:'kāfēi',nuance:'咖啡는 커피 자체를, 一杯咖啡는 커피 한 잔을 가리켜요.'},
+                '사줬다':{term:'请…喝',form:'请…喝',pos:'동사',meaning:'음료를 대접하다',reading:'qǐng … hē',nuance:'买는 사는 행동에, 请은 상대에게 한턱내는 데 초점이 있어요.'}
+            };
+            const items=Object.hasOwn(entries,focus)&&context.includes(coffee.sentence)?[{...coffee,...entries[focus]}]:[];
+            return {content:JSON.stringify({items})};
+        }
         const sample=context.includes('breath')?['','Mira','She tried to catch her breath.','그녀는 숨을 고르려 했다.',[["catch one's breath",'catch her breath','관용구','숨을 고르다','','catch your breath는 호흡을 되찾는 순간을, breathe는 숨을 쉬는 동작을 가리켜요.','B1']]]:samples[current];
         const example=chineseExamples.find(s=>context.includes(s[2].replace(/<\/?em>/g,'')))||sample;
         const entries=example[4].map(([term,form,pos,meaning,reading,nuance,level])=>({term,form,pos,meaning,reading,nuance,level,

@@ -12,6 +12,7 @@ import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
 import { openPreferences } from '../src/preferences.js';
 import { fontChoices, fontStack } from '../src/domain/fonts.js';
+import { themeChoice } from '../src/domain/themes.js';
 import { settingsFile, promptsFile } from '../src/storage/server-files.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
 import { recentAnalysis, rememberAnalysis } from '../src/analysis/recent.js';
@@ -837,4 +838,15 @@ test('font choices are stored with other settings and older files stay unchanged
     assert.deepEqual(again.cfg.fonts,fonts);
     await again.save({...again.cfg,enabled:false});
     assert.deepEqual(io.data.get(settingsFile).settings.fonts,fonts);
+});
+test('theme choice is optional, survives other saves and rejects unknown values',async()=>{
+    for(const value of [undefined,null,'unknown','constructor',{}])assert.equal(themeChoice(value),'grid');
+    for(const id of ['grid','lined','card','night'])assert.equal(themeChoice(id),id);
+    const io=mock(),s=await openPreferences(io);
+    await s.save(s.cfg);
+    assert.equal(io.data.get(settingsFile).settings.theme,undefined);
+    await s.save({...s.cfg,theme:'lined'});
+    const again=await openPreferences(io);
+    await again.save({...again.cfg,enabled:false});
+    assert.equal(io.data.get(settingsFile).settings.theme,'lined');
 });

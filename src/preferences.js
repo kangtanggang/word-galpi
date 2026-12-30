@@ -1,5 +1,6 @@
 import { prefs, languages, libraryView } from './domain/language.js';
 import { fontChoices } from './domain/fonts.js';
+import { themeChoice } from './domain/themes.js';
 import { kinds } from './domain/cards.js';
 import { settingsFile, promptsFile, settingsData } from './storage/server-files.js';
 import { validateBook } from './prompts/presets.js';
@@ -36,6 +37,7 @@ function settings(input){
             if(views[id])data.library.views[id]=libraryView(views[id]);
         }
     }
+    if(cfg.theme!==undefined)data.theme=themeChoice(cfg.theme);
     if(cfg.fonts!==undefined)data.fonts=fontChoices(cfg.fonts);
     if(cfg.custom!==undefined){
         if(!Array.isArray(cfg.custom))invalid();

@@ -38,7 +38,7 @@ export async function showLibrary(a,selectedIds=[]) {
         ${searchBar(state)}
         ${filterBar}
         <small id="matches"></small>
-        <div class="list"></div>
+        <div class="list page"></div>
         <div class="bar" id="pages"><button class="plain" id="prev">〈 이전</button><small id="page"></small><button class="plain" id="next">다음 〉</button></div>
         <div id="bulk" hidden><div class="bar"><button id="pickAll" class="plain">검색 결과 전체 선택</button><small id="selected"></small></div>
             <div class="tagrow"><button id="bulkTags">태그 편집</button><button id="star">즐겨찾기</button>

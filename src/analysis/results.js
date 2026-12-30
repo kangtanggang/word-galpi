@@ -26,7 +26,7 @@ export async function results(a,session){
             ${old.senses.map((s,j)=>`<option value="${s.id}">${j+1}. ${esc(s.meaning)} · 예문 ${s.examples.length}개</option>`).join('')}
             <option value="new">＋ 새로운 의미로 추가</option><option value="skip">저장하지 않음</option></select></label>
             <p class="hint destinationHint"></p>`:'';
-        return `<div class="result"><input class="choose" id="pick${i}" aria-label="${esc(r.term)} 선택" type="checkbox" ${items[i].picked?'checked':''}>
+        return `<div class="result page"><input class="choose" id="pick${i}" aria-label="${esc(r.term)} 선택" type="checkbox" ${items[i].picked?'checked':''}>
         <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}</small>
         ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${esc(r.meaning)}</span></summary>
         ${learningInfo(r,items[i],i)}

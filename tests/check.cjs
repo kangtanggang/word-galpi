@@ -430,7 +430,79 @@ try{
     assert.equal(await warnsOnReload(),false);
     await click('#settings');
     assert.equal(await loc('.rings').count(),0);
-    await click('#fontOpts summary');
+    const themeOf=()=>loc('dialog').getAttribute('data-theme');
+    assert.equal(await themeOf(),'grid');
+    await click('#lookOpts summary');
+    await loc('#theme').selectOption('lined');
+    assert.equal(await themeOf(),'lined');
+    assert.equal(await warnsOnReload(),true);
+    await leave(()=>click('#library'),true);await loc('#matches').waitFor();
+    assert.equal(await themeOf(),'grid');
+    await click('#settings');await click('#lookOpts summary');
+    await loc('#theme').selectOption('lined');
+    await click('#apply');await loc('#matches').waitFor();
+    assert.equal(await themeOf(),'lined');
+    // Text must stay on the ruled lines and never widen the window.
+    const ruled=selector=>loc(selector).evaluateAll(els=>els.map(el=>({name:el.className||el.tagName,height:el.getBoundingClientRect().height})).filter(x=>Math.abs(x.height/28-Math.round(x.height/28))>.02));
+    const fits=()=>loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth);
+    assert.deepEqual(await ruled('.item'),[]);assert.equal(await fits(),true);
+    await shot('lined-list');
+    await loc('.item').filter({hasText:'linger'}).first().click();await loc('.wordPage').waitFor();
+    assert.deepEqual(await ruled('.wordPage > *, .wordPage .sense > *'),[]);assert.equal(await fits(),true);
+    await shot('lined-detail');
+    await click('#toList');await loc('#matches').waitFor();
+    await click('#recent');await loc('.result').first().waitFor();
+    assert.deepEqual(await ruled('.result > details > summary, .result details[open] > .excerpt, .result details[open] > .fact'),[]);assert.equal(await fits(),true);
+    await click('#library');await loc('#matches').waitFor();
+    await click('#settings');await click('#lookOpts summary');
+    assert.equal(await loc('#theme').inputValue(),'lined');
+    // Every theme needs readable text in both device modes. Night must ignore the device mode.
+    const contrasts=()=>loc('dialog').evaluate(el=>{
+        const style=getComputedStyle(el);
+        const light=name=>{
+            let hex=style.getPropertyValue(name).trim().slice(1);
+            if(hex.length===3)hex=[...hex].map(c=>c+c).join('');
+            const [r,g,b]=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+            return .2126*r+.7152*g+.0722*b;
+        };
+        return [['--ink','--paper'],['--text','--paper'],['--muted','--paper'],['--danger','--paper'],['--ink','--wash'],['--on','--action']]
+            .map(([a,b])=>{const [x,y]=[light(a),light(b)].sort((m,n)=>n-m);return [a+' '+b,(x+.05)/(y+.05)];});
+    });
+    for(const scheme of ['dark','light']){
+        await page.emulateMedia({colorScheme:scheme});
+        for(const id of ['grid','lined','card','night']){
+            await loc('#theme').selectOption(id);
+            assert.deepEqual((await contrasts()).filter(([,ratio])=>!(ratio>=4.5)),[],id+' '+scheme);
+            assert.equal(await loc('dialog').evaluate(el=>getComputedStyle(el).colorScheme),id==='night'?'dark':scheme);
+        }
+    }
+    await click('#apply');await loc('#matches').waitFor();
+    assert.equal(await themeOf(),'night');assert.equal(await fits(),true);
+    await shot('night-list');
+    await click('#settings');await click('#lookOpts summary');
+    await loc('#theme').selectOption('card');
+    await click('#apply');await loc('#matches').waitFor();
+    assert.equal(await themeOf(),'card');assert.equal(await fits(),true);
+    const colors=await loc('.item').first().evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el.closest('dialog')).backgroundColor]);
+    assert.notEqual(colors[0],colors[1]);
+    await shot('card-list');
+    await loc('.item').first().click();await loc('.wordPage').waitFor();
+    assert.equal(await fits(),true);
+    await click('#editWord');await loc('#save').waitFor();
+    assert.equal(await fits(),true);
+    await shot('card-edit');
+    await click('#library');await loc('#matches').waitFor();
+    await click('#recent');await loc('.result').first().waitFor();
+    assert.equal(await fits(),true);
+    await click('#library');await loc('#matches').waitFor();
+    await click('#settings');await click('#lookOpts summary');
+    await loc('#theme').selectOption('grid');
+    await click('#apply');await loc('#matches').waitFor();
+    assert.equal(await themeOf(),'grid');
+    await loc('#review').hover();
+    assert.equal(await loc('#review').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(28, 49, 95)');
+    await click('#settings');
+    await click('#lookOpts summary');
     const family=s=>loc(s).evaluate(el=>getComputedStyle(el).fontFamily);
     const faces=()=>page.evaluate(()=>[...document.fonts].map(f=>f.family.replaceAll('"','')+':'+f.status));
     assert.deepEqual(await faces(),[]);
@@ -443,7 +515,7 @@ try{
     assert.equal((await faces()).some(f=>f.endsWith(':error')),false);
     assert.equal(await warnsOnReload(),true);
     assert.ok((await loc('#font-en').boundingBox()).height<=36);
-    await shot('fonts',loc('#fontOpts'));
+    await shot('fonts',loc('#lookOpts'));
     await click('#apply');await loc('#matches').waitFor();
     assert.match(await family('.term[lang=en] >> nth=0'),/^"Galpi Literata"/);
     assert.match(await family('dialog h2'),/^"Galpi Gowun Batang"/);
@@ -451,7 +523,7 @@ try{
     await shot('fonts-list');
     await click('#settings');
     assert.equal(await loc('#font-ja').inputValue(),'noto-serif-jp');
-    await click('#fontOpts summary');
+    await click('#lookOpts summary');
     await loc('#font-ko').selectOption('host');
     assert.equal((await family('#fontSample-ko')).startsWith(await page.evaluate(()=>getComputedStyle(document.body).fontFamily)),true);
     for(const lang of ['ko','en','ja','zh'])await loc('#font-'+lang).selectOption('default');
@@ -928,7 +1000,7 @@ try{
  await click('#extensionsMenu .galpi-open');await page.locator('#matches').waitFor();await click('#settings');
  assert.equal(await page.locator('#level').inputValue(),'A2');
  assert.equal(await page.locator('#profile').inputValue(),'missing-on-this-device');
- await click('#fontOpts summary');await page.locator('#font-en').selectOption('literata');
+ await click('#lookOpts summary');await page.locator('#font-en').selectOption('literata');
  await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.includes('Galpi Literata')&&f.status==='loaded'));
  assert.deepEqual(assets.filter(path=>path.startsWith('fonts/')),['fonts/literata.woff2']);
  await click('#apply');await page.locator('#matches').waitFor();await click('#close');

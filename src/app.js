@@ -2,6 +2,7 @@ import { openPreferences } from './preferences.js';
 import { notebook } from './storage/notebook.js';
 import { theme } from './ui/theme.js';
 import { fontChoices } from './domain/fonts.js';
+import { themeChoice } from './domain/themes.js';
 import { useFont } from './ui/fonts.js';
 
 export async function openNotebook({ui,context,selection,sync,files}) {
@@ -111,6 +112,8 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         screen?.abort();
         screen=new AbortController();
         watchChanges();
+        // Also restores the saved theme after leaving the settings without saving.
+        dialog.dataset.theme=themeChoice(cfg.theme);
         const date=new Date();
         const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join(' / ');
         dialog.innerHTML=`<header><div class="row"><strong>갈피</strong><time>${today}</time></div>

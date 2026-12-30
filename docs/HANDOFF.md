@@ -1,6 +1,6 @@
 # 갈피 개발 인계서
 
-[작업 지침](../AGENTS.md) · [공개 저장소](https://github.com/tong-KKang/word-galpi) · `main` · 제품 버전 **1.4.1**
+[작업 지침](../AGENTS.md) · [공개 저장소](https://github.com/kangtanggang/word-galpi) · `main` · 제품 버전 **1.4.1**
 
 ## 현재 상태
 
@@ -22,6 +22,6 @@
 
 ## 다른 AI에 전달할 요청문
 
-> https://github.com/tong-KKang/word-galpi 의 main을 기준으로 AGENTS.md와 docs/HANDOFF.md를 먼저 읽어 줘. 작업과 관련된 문서만 추가로 확인하고 기존 변경을 보존해 줘. 작업 후 검증 결과와 남은 한계를 인계서에 갱신해 줘. 별도 요청 없이 원격에 게시하지 마. 이번 작업은 [여기에 요청 입력]이야.
+> https://github.com/kangtanggang/word-galpi 의 main을 기준으로 AGENTS.md와 docs/HANDOFF.md를 먼저 읽어 줘. 작업과 관련된 문서만 추가로 확인하고 기존 변경을 보존해 줘. 작업 후 검증 결과와 남은 한계를 인계서에 갱신해 줘. 별도 요청 없이 원격에 게시하지 마. 이번 작업은 [여기에 요청 입력]이야.
 
 링크에는 푸시한 내용만 보인다. 파일로 인계할 때는 문서와 테스트가 포함된 소스 ZIP을 사용한다.

@@ -33,3 +33,39 @@ export function commonTagCounts(words){
 export function renameCommonTag(w,old,name){
     w.tags=unique(w.tags.map(t=>t===old?name:t));
 }
+
+// No entry in changes means each word keeps its original membership.
+export function commonTagDraft(words){
+    const counts=commonTagCounts(words),changes=new Map();
+    const total=words.length;
+    function count(name){
+        if(changes.has(name))return changes.get(name)?total:0;
+        return counts.get(name)||0;
+    }
+    function set(name,on){
+        if((counts.get(name)||0)===(on?total:0))changes.delete(name);
+        else changes.set(name,on);
+    }
+    function toggle(name){
+        const current=count(name);
+        if(current===0&&counts.has(name)&&counts.get(name)<total)changes.delete(name);
+        else set(name,current!==total);
+    }
+    function changedWords(){
+        if(!changes.size)return [];
+        const result=[];
+        for(const w of words){
+            const tags=new Set(w.tags);
+            let changed=false;
+            for(const [name,on] of changes){
+                if(tags.has(name)===on)continue;
+                if(on)tags.add(name);
+                else tags.delete(name);
+                changed=true;
+            }
+            if(changed)result.push({...w,tags:[...tags]});
+        }
+        return result;
+    }
+    return {count,toggle,add:name=>set(name,true),changedWords};
+}

@@ -22,7 +22,7 @@ function wordSummary(w,senses,search){
     const preview=search.preview(w,senses);
     return `<span class="wordTitle">${title}${star}</span>${meanings}${preview?`<span class="searchPreview">${mark(preview)}</span>`:''}`;
 }
-export async function showLibrary(a) {
+export async function showLibrary(a,selectedIds=[]) {
     const {db,cfg,$,all,show,status,guard}=a;
     status('단어장을 불러오고 있어요…');
     const map=await db.load();
@@ -48,8 +48,8 @@ export async function showLibrary(a) {
         const { results }=await import('../analysis/results.js');
         if(a.dialog.open)await results(a,recent);
     });
-    const picked=new Set(),index=searchIndex();
-    let matches=[],results,multi=false,timer,search,filtered;
+    const picked=new Set(selectedIds),index=searchIndex();
+    let matches=[],results,multi=picked.size>0,timer,search,filtered;
     function scope(w){
         const senses=filtered(w);
         if(!search.query&&search.mode!=='example')return senses;
@@ -153,8 +153,8 @@ export async function showLibrary(a) {
         const chosen=selection();
         if(!chosen.length)throw Error('복습할 표현이 없어요.');
         const manageCards=guard(async()=>{
-            const { bulk }=await import('./bulk.js');
-            if(a.dialog.open)bulk(a,chosen,[],true,scope);
+            const { bulkCards }=await import('./bulk.js');
+            if(a.dialog.open)bulkCards(a,chosen,scope);
         });
         if(a.dialog.open)mod.startStudy(a,chosen.map(w=>wordView(w,scope(w))),manageCards);
     });
@@ -163,9 +163,9 @@ export async function showLibrary(a) {
         $('#'+id).onclick=guard(async()=>{
             const chosen=selection(true);
             if(id==='bulkTags'){
-                const { bulk }=await import('./bulk.js');
+                const { editCommonTags }=await import('./bulk-tags.js');
                 const common=unique([...custom.map(t=>t.name),...words.flatMap(w=>w.tags)]);
-                if(a.dialog.open)bulk(a,chosen,common,false,scope);
+                if(a.dialog.open)editCommonTags(a,chosen,common,()=>showLibrary(a,picked));
                 return;
             }
             if(id==='del'){

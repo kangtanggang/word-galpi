@@ -96,7 +96,12 @@ select{display:block;width:100%;min-width:0;margin-top:4px;border:1px solid var(
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
 .two>*{min-width:0}
 .check{margin:0;min-height:37px;cursor:pointer;color:var(--ink);font-size:14px;font-weight:500}
-input[type=checkbox]{flex:none;cursor:pointer}input[type=color]{height:44px}
+input[type=checkbox]{flex:none;cursor:pointer}
+#bulkTagList{margin:6px 0 3px}
+#bulkTagList .check{min-height:40px}
+#bulkTagList span{min-width:0}
+#bulkTagList small{flex:none;margin-left:auto;padding:0 4px;font-variant-numeric:tabular-nums}
+#addTag{min-height:31px;font-size:13px}
 button{min-width:0}
 .status:not(:empty){position:sticky;bottom:0;padding:12px 20px;background:var(--paper);border-top:1px solid var(--line);z-index:3}
 .grid{max-height:29dvh;overflow:auto}

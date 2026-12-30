@@ -5,7 +5,7 @@ import { libraryView, prefs, detect, fieldsFor } from '../src/domain/language.js
 import { wordKey } from '../src/domain/text.js';
 import { searchIndex, exampleGroups } from '../src/domain/search.js';
 import { highlight } from '../src/library/search-view.js';
-import { autoTags, previousTags, prepareTags, commonTagCounts, renameCommonTag, tagsOf, wordView } from '../src/domain/tags.js';
+import { autoTags, previousTags, prepareTags, commonTagDraft, commonTagCounts, renameCommonTag, tagsOf, wordView } from '../src/domain/tags.js';
 import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
@@ -715,4 +715,35 @@ test('tags created without color remain readable by older clients',async()=>{
     const reopened=await openPreferences(io);
     assert.equal(reopened.cfg.custom[0].name,'공통');
     assert.equal(reopened.cfg.custom[0].pin,true);
+});
+
+test('mixed common tags cycle through all, none, then the original per-word state',()=>{
+    const words=[{tags:['공통','일부'],senses:[{auto:['일부']}]},{tags:['공통'],senses:[]},{tags:['공통'],senses:[]}];
+    const original=structuredClone(words),draft=commonTagDraft(words);
+    assert.equal(draft.count('일부'),1);
+    draft.toggle('일부');
+    assert.equal(draft.count('일부'),3);
+    assert.deepEqual(draft.changedWords().map(w=>w.tags),[['공통','일부'],['공통','일부']]);
+    draft.toggle('일부');
+    assert.equal(draft.count('일부'),0);
+    assert.deepEqual(draft.changedWords(),[{...words[0],tags:['공통']}]);
+    draft.toggle('일부');
+    assert.equal(draft.count('일부'),1);
+    assert.deepEqual(draft.changedWords(),[]);
+    assert.deepEqual(words,original);
+});
+test('bulk tag draft keeps binary states reversible and only emits changed words',()=>{
+    const words=[{tags:['첫째','공통']},{tags:['공통']}];
+    const draft=commonTagDraft(words);
+    for(const name of ['공통','새 태그']){
+        draft.toggle(name);
+        assert.equal(draft.count(name),name==='공통'?0:2);
+        draft.toggle(name);
+        assert.deepEqual(draft.changedWords(),[]);
+    }
+    draft.add('첫째');draft.add('첫째');
+    assert.deepEqual(draft.changedWords(),[{tags:['공통','첫째']}]);
+    draft.add('새 태그');draft.toggle('공통');
+    assert.deepEqual(draft.changedWords(),[{tags:['첫째','새 태그']},{tags:['첫째','새 태그']}]);
+    assert.deepEqual(words,[{tags:['첫째','공통']},{tags:['공통']}]);
 });

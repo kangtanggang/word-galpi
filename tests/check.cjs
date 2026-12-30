@@ -150,8 +150,36 @@ try{
     assert.equal(await loc('#searchMode').inputValue(),'example');
     assert.equal(await loc('#search').inputValue(),'Elliot');
     await setScope('word');await searchFor('','2개 표현');
+    await click('#multi');await click('#select0');await click('#bulkTags');
+    await click('#addTag');await loc('#newTag').fill('시험');await click('#apply');
     await click('#multi');await click('#pickAll');await click('#bulkTags');
-    await loc('#newTag').fill('시험');await click('#apply');
+    const tagRow=name=>loc('#bulkTagList label').filter({hasText:name});
+    const mixed=tagRow('시험'),box=mixed.locator('input');
+    const assertMixed=async()=>{
+        assert.ok(await box.evaluate(el=>el.indeterminate));
+        assert.equal(await mixed.locator('small').innerText(),'1/2');
+    };
+    await assertMixed();
+    await mixed.click();
+    assert.equal(await box.isChecked(),true);
+    assert.equal(await mixed.locator('small').innerText(),'2/2');
+    await loc('#findTag').fill('모음');assert.equal(await mixed.count(),0);
+    await loc('#findTag').fill('');assert.equal(await box.isChecked(),true);
+    await mixed.click();
+    assert.equal(await box.isChecked(),false);
+    assert.equal(await mixed.locator('small').innerText(),'0/2');
+    await mixed.click();await assertMixed();
+    await click('#addTag');await loc('#newTag').fill('임시, <test>, 임시');
+    await loc('#newTag').press('Enter');
+    assert.equal(await loc('#bulkTagList test').count(),0);
+    assert.equal(await tagRow('임시').count(),1);
+    await tagRow('임시').click();assert.equal(await tagRow('임시').locator('small').innerText(),'0/2');
+    await mixed.click();await click('#cancel');
+    await loc('#bulkTags').waitFor();
+    assert.equal(await loc('#selected').innerText(),'2개 선택');
+    await click('#bulkTags');await assertMixed();
+    assert.equal(await tagRow('임시').count(),0);
+    await mixed.click();await click('#apply');
     await click('#multi');await click('#pickAll');await click('#review');await click('#cards');
     await click('#t1');await click('#t2');await click('#apply');
     await click('#review');await click('#cards');
@@ -516,7 +544,10 @@ try{
     await selectTag('행동묘사');
     assert.doesNotMatch(await polyphone.innerText(),/가다|xíng/);
     await click('#multi');await click('#pickAll');await click('#bulkTags');
-    await loc('#newTag').fill('공부');await click('#apply');
+    await click('#addTag');await loc('#newTag').fill('공부');
+    await click('#newTagForm button');
+    assert.equal(await tagRow('공부').locator('small').innerText(),'1/1');
+    await click('#apply');
     await click('#multi');await click('#pickAll');await click('#review');await click('#cards');
     await loc('#t1').check();await click('#apply');
     await click('#review');
@@ -715,7 +746,7 @@ try{
  assert.match(await page.locator('.item').innerText(),/give up/);
  assert.ok(assets.includes('src/library/list.js'));
  assert.equal(await page.locator('#recent').count(),0);
- for(const module of ['analysis/model','analysis/results','review','transfer/screen','library/detail','library/edit','library/bulk']){
+ for(const module of ['analysis/model','analysis/results','review','transfer/screen','library/detail','library/edit','library/bulk','library/bulk-tags']){
     assert.ok(!assets.includes('src/'+module+'.js'),module+' loaded too early');
  }
  await click('#files');

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
 import { runtimeFiles, resolveModule } from './modules.mjs';
 
 const path = name => new URL('../' + name, import.meta.url);
@@ -19,6 +19,7 @@ function factory(file) {
         .replace(/^import (\{[^}]+\}) from ['"]([^'"]+)['"];$/gm,
             (_, bindings, spec) => 'const ' + bindings + '=load(' + id(spec) + ');')
         .replace(/^export /gm, '')
+        .replace(/\bimport\.meta\.url\b/g, 'new URL(' + JSON.stringify(file) + ',document.baseURI)')
         .replace(/\bimport\(['"]([^'"]+)['"]\)/g, (_, spec) => 'lazy(' + id(spec) + ')');
     return `${JSON.stringify(file)}:()=>{\n${code}\nreturn {${names.join(',')}};}`;
 }
@@ -31,5 +32,7 @@ const js = `(()=>{
     load(${JSON.stringify(entry)});
 })();`;
 mkdirSync(path('dist/'), { recursive: true });
+rmSync(path('dist/fonts/'), { recursive: true, force: true });
+cpSync(path('fonts/'), path('dist/fonts/'), { recursive: true });
 writeFileSync(path('dist/word-galpi-demo.html'), read('demo/template.html')
     .replace('{{VERSION}}', version).replace('/*EXTENSION*/', () => js));

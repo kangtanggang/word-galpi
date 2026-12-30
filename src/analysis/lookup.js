@@ -16,7 +16,7 @@ export function lookup(a){
     const profile=cfg.profile||context().extensionSettings.connectionManager?.selectedProfile;
     const areas=[sentence,paragraph,message];
     show(`<section class="sheet"><div class="bar"><span class="label">${esc(source||'선택한 표현')}</span><small>→ 한국어</small></div>
-       <div class="grid"><h1>${esc(term)}</h1><div class="example">${marked(sentence,term)}</div></div></section>
+       <div class="grid"><h1 lang="${lang}">${esc(term)}</h1><div class="example" lang="${lang}">${marked(sentence,term)}</div></div></section>
        <div class="two"><label>학습 언어<select id="lang">${options(languages,lang)}</select></label>
        <label>연결 프로필<select id="profile"><option value="">프로필 선택</option>${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),profile)}</select></label></div>
        <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
@@ -46,7 +46,10 @@ export function lookup(a){
     }
     range();
     $('#mode').onchange=$('#range').onchange=range;
-    $('#lang').onchange=summary;
+    $('#lang').onchange=()=>{
+        a.all('.grid [lang]').forEach(el=>{el.lang=$('#lang').value;});
+        summary();
+    };
     $('#focus').oninput=()=>{if(!+$('#mode').value)$('#scope').value=$('#focus').value;};
     $('#cancel').onclick=()=>a.dialog.close();
     function request(){

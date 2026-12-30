@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {runtimeFiles, resolveModule} from '../tools/modules.mjs';
+import {createHash} from 'node:crypto';
+import {bundledFonts, fontOptions} from '../src/domain/fonts.js';
 const root=new URL('../',import.meta.url);
 const read=p=>readFileSync(new URL(p,root),'utf8');
 const manifest=JSON.parse(read('manifest.json'));
@@ -72,5 +74,24 @@ test('local documentation links',()=>{
                 assert.ok(dest.href.startsWith(root.href)&&existsSync(dest),f+' -> '+link);
             }
         }
+    }
+});
+
+test('bundled fonts are registered, documented and ship with their license',()=>{
+    const names=Object.values(bundledFonts).flatMap(font=>Object.keys(font.files)).map(name=>name+'.woff2');
+    assert.deepEqual(readdirSync(new URL('fonts/',root)).filter(name=>name!=='licenses').sort(),names.sort());
+    assert.deepEqual(readdirSync(new URL('fonts/licenses/',root)).sort(),Object.keys(bundledFonts).map(id=>id+'.txt').sort());
+    for(const id of Object.keys(bundledFonts)){
+        const license=read('fonts/licenses/'+id+'.txt');
+        assert.match(license,/^Copyright/);
+        assert.match(license,/SIL OPEN FONT LICENSE Version 1\.1/);
+        assert.doesNotMatch(license,/with Reserved Font Name/i);
+        assert.ok(Object.values(fontOptions).some(choices=>Object.hasOwn(choices,id)),id);
+    }
+    const document=read('docs/FONTS.md');
+    for(const name of names){
+        const data=readFileSync(new URL('fonts/'+name,root));
+        assert.equal(data.subarray(0,4).toString(),'wOF2',name);
+        assert.ok(document.includes(createHash('sha256').update(data).digest('hex')),name+' checksum');
     }
 });

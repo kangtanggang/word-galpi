@@ -6,10 +6,14 @@ const pathUtil=require('node:path');
 const root=pathUtil.resolve(__dirname,'..');
 const out=pathUtil.join(root,'dist','screenshots');
 fs.mkdirSync(out,{recursive:true});
+// Run one independent part with: node tests/check.cjs desktop|mobile|host
+const part=process.argv[2];
+assert.ok([undefined,'desktop','mobile','host'].includes(part),'Unknown part: '+part);
 (async()=>{
 const browser=await chromium.launch({channel:process.env.GALPI_BROWSER || (process.platform==='win32'?'msedge':undefined),headless:true});
 try{
  for(const mobile of [false,true]){
+    if(part&&part!==(mobile?'mobile':'desktop'))continue;
     const page=await browser.newPage({viewport:mobile?{width:375,height:790}:{width:1100,height:930},isMobile:mobile,hasTouch:mobile});
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack)});
@@ -425,6 +429,35 @@ try{
     await loc('#matches').waitFor();
     assert.equal(await warnsOnReload(),false);
     await click('#settings');
+    assert.equal(await loc('.rings').count(),0);
+    await click('#fontOpts summary');
+    const family=s=>loc(s).evaluate(el=>getComputedStyle(el).fontFamily);
+    const faces=()=>page.evaluate(()=>[...document.fonts].map(f=>f.family.replaceAll('"','')+':'+f.status));
+    assert.deepEqual(await faces(),[]);
+    const ready=name=>page.waitForFunction(n=>[...document.fonts].some(f=>f.family.includes(n)&&f.status==='loaded'),name);
+    for(const [lang,id,name] of [['ko','gowun-dodum','Gowun Dodum'],['ko','gowun-batang','Gowun Batang'],['en','noto-sans','Noto Sans'],['en','literata','Literata'],
+        ['ja','noto-serif-jp','Noto Serif JP'],['zh','noto-serif-sc','Noto Serif SC']]){
+        await loc('#font-'+lang).selectOption(id);
+        await ready('Galpi '+name);
+    }
+    assert.equal((await faces()).some(f=>f.endsWith(':error')),false);
+    assert.equal(await warnsOnReload(),true);
+    assert.ok((await loc('#font-en').boundingBox()).height<=36);
+    await shot('fonts',loc('#fontOpts'));
+    await click('#apply');await loc('#matches').waitFor();
+    assert.match(await family('.term[lang=en] >> nth=0'),/^"Galpi Literata"/);
+    assert.match(await family('dialog h2'),/^"Galpi Gowun Batang"/);
+    await page.evaluate(()=>document.fonts.ready);
+    await shot('fonts-list');
+    await click('#settings');
+    assert.equal(await loc('#font-ja').inputValue(),'noto-serif-jp');
+    await click('#fontOpts summary');
+    await loc('#font-ko').selectOption('host');
+    assert.equal((await family('#fontSample-ko')).startsWith(await page.evaluate(()=>getComputedStyle(document.body).fontFamily)),true);
+    for(const lang of ['ko','en','ja','zh'])await loc('#font-'+lang).selectOption('default');
+    await click('#apply');await loc('#matches').waitFor();
+    assert.match(await family('.term[lang=en] >> nth=0'),/^Georgia/);
+    await click('#settings');
     // Capture the complete language section at each width, including rows below the fold.
     const viewport=page.viewportSize();
     await page.setViewportSize({...viewport,height:1700});
@@ -713,6 +746,7 @@ try{
     await click('#close');
     assert.deepEqual(errors,[]);console.log(mobile?'mobile passed':'desktop passed');await page.close();
  }
+ if(part&&part!=='host')return;
  const page=await browser.newPage({viewport:{width:390,height:800},colorScheme:'dark'});
  page.setDefaultTimeout(4000);
  const errors=[];
@@ -729,6 +763,10 @@ try{
     if(path.startsWith(prefix)&&allowed.has(path.slice(prefix.length))){
         assets.push(path.slice(prefix.length));
         return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(pathUtil.join(root,path.slice(prefix.length)))});
+    }
+    if(path.startsWith(prefix+'fonts/')&&path.endsWith('.woff2')){
+        assets.push(path.slice(prefix.length));
+        return route.fulfill({contentType:'font/woff2',body:fs.readFileSync(pathUtil.join(root,path.slice(prefix.length)))});
     }
     if(path.startsWith('/user/files/')){
         traffic.push(path);
@@ -877,6 +915,7 @@ try{
  assert.deepEqual(JSON.parse(files.get(generalPath)).settings.library,library);
  assert.equal(await page.evaluate(()=>ctx.extensionSettings.galpi2.enabled),true);
  assert.equal(await page.evaluate(()=>window.saved),undefined);
+ assert.equal(assets.some(path=>path.startsWith('fonts/')),false);
  // A different server starts with an older host configuration but the synced files.
  await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('#matches').waitFor();await click('#settings');
  assert.equal(await page.locator('#level').inputValue(),'C1');
@@ -889,9 +928,13 @@ try{
  await click('#extensionsMenu .galpi-open');await page.locator('#matches').waitFor();await click('#settings');
  assert.equal(await page.locator('#level').inputValue(),'A2');
  assert.equal(await page.locator('#profile').inputValue(),'missing-on-this-device');
+ await click('#fontOpts summary');await page.locator('#font-en').selectOption('literata');
+ await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.includes('Galpi Literata')&&f.status==='loaded'));
+ assert.deepEqual(assets.filter(path=>path.startsWith('fonts/')),['fonts/literata.woff2']);
  await click('#apply');await page.locator('#matches').waitFor();await click('#close');
  await click('#galpi-toggle');
  await page.waitForFunction(()=>!document.querySelector('#galpi-toggle').disabled);
+ assert.equal(JSON.parse(files.get(generalPath)).settings.fonts.en,'literata');
  assert.equal(JSON.parse(files.get(generalPath)).settings.enabled,true);
  assert.equal(JSON.parse(files.get(generalPath)).settings.profile,'missing-on-this-device');
  assert.equal(await page.evaluate(()=>window.saved),undefined);

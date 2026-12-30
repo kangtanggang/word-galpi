@@ -27,7 +27,7 @@ export async function results(a,session){
             <option value="new">＋ 새로운 의미로 추가</option><option value="skip">저장하지 않음</option></select></label>
             <p class="hint destinationHint"></p>`:'';
         return `<div class="result"><input class="choose" id="pick${i}" aria-label="${esc(r.term)} 선택" type="checkbox" ${items[i].picked?'checked':''}>
-        <details><summary><span class="term">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}</small>
+        <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}</small>
         ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${esc(r.meaning)}</span></summary>
         ${learningInfo(r,items[i],i)}
         </details>${dup}</div>`;
@@ -97,7 +97,7 @@ export async function results(a,session){
             items[i].destination='';
         }
         if(!a.dialog.open)return;
-        show(`<section class="flash"><h2>${changes.length}개 표현을 저장했어요</h2><p>${changes.map(w=>esc(w.term)).join(' · ')}</p></section>
+        show(`<section class="flash"><h2>${changes.length}개 표현을 저장했어요</h2><p>${changes.map(w=>`<span lang="${esc(w.lang)}">${esc(w.term)}</span>`).join(' · ')}</p></section>
           <div class="actions"><button id="savedList">단어장 보기</button><button class="primary" id="read">채팅으로</button></div>`);
         $('#savedList').onclick=guard(()=>a.library());
         $('#read').onclick=()=>a.dialog.close();

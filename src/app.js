@@ -1,6 +1,8 @@
 import { openPreferences } from './preferences.js';
 import { notebook } from './storage/notebook.js';
 import { theme } from './ui/theme.js';
+import { fontChoices } from './domain/fonts.js';
+import { useFont } from './ui/fonts.js';
 
 export async function openNotebook({ui,context,selection,sync,files}) {
     const {cfg,save,migrationError}=await openPreferences(files,context().extensionSettings);
@@ -17,12 +19,18 @@ export async function openNotebook({ui,context,selection,sync,files}) {
     dialog.lang='ko';
     dialog.setAttribute('aria-label','갈피 단어장');
     ui.append(dialog);
+    function applyFonts(){
+        for(const [lang,id] of Object.entries(fontChoices(cfg.fonts)))
+            dialog.style.setProperty('--font-'+lang,useFont(lang,id));
+    }
+    applyFonts();
     const demo=!!globalThis.GALPI_OFFLINE_DEMO;
     const db=notebook(files);
     const controller=new AbortController();
     async function persist(next){
         await save(next);
         sync(cfg.enabled);
+        applyFonts();
     }
     // Keep the list responsive and serialize rapid changes against one disk snapshot.
     let queued,writing,saveTimer;
@@ -105,8 +113,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         watchChanges();
         const date=new Date();
         const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join(' / ');
-        dialog.innerHTML=`<div class="rings" aria-hidden="true"></div>
-        <header><div class="row"><strong>갈피</strong><time>${today}</time></div>
+        dialog.innerHTML=`<header><div class="row"><strong>갈피</strong><time>${today}</time></div>
         <div class="row"><button id="library" class="plain ${highlight==='library'?'on':''}">단어장</button><button class="plain ${highlight==='settings'?'on':''}" id="settings">설정</button>
         <button id="close" class="plain" aria-label="닫기">×</button></div></header>
         <main>${html}</main><div class="status" role="status"></div>`;

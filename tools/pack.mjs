@@ -12,7 +12,9 @@ if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version)) throw Error('Unexpecte
 const runtime = git('ls-tree','-r','--name-only',ref,'--','src').split('\n').filter(f => f.endsWith('.js'));
 if (!runtime.length) throw Error('Missing source modules');
 git('cat-file','-e',ref+':'+js);
-const payload = ['manifest.json', js, ...runtime, 'docs/USAGE.md', 'docs/CHANGELOG.md', 'docs/ROADMAP.md'];
+// Fonts must always ship together with their licenses.
+for (const path of ['fonts/licenses', 'docs/FONTS.md']) git('cat-file','-e',ref+':'+path);
+const payload = ['manifest.json', js, ...runtime, 'fonts', 'docs/FONTS.md', 'docs/USAGE.md', 'docs/CHANGELOG.md', 'docs/ROADMAP.md'];
 if (git('status','--porcelain')) console.warn('Packaging HEAD only. Uncommitted changes are excluded.');
 mkdirSync(new URL('../dist/',import.meta.url), {recursive:true});
 const target = 'dist/word-galpi-'+version+'.zip';

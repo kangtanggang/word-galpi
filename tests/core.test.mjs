@@ -11,6 +11,7 @@ import { studyPlan } from '../src/domain/study.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
 import { openPreferences } from '../src/preferences.js';
+import { fontChoices, fontStack } from '../src/domain/fonts.js';
 import { settingsFile, promptsFile } from '../src/storage/server-files.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
 import { recentAnalysis, rememberAnalysis } from '../src/analysis/recent.js';
@@ -815,4 +816,25 @@ test('shuffle preserves priority and allows consecutive types of one word',()=>{
     const selected=new Set(['retry','review','fresh']);
     assert.deepEqual(plan.queue(selected,4,()=>0.99).map(c=>c.due),[9,7,1,0]);
     assert.deepEqual(plan.queue(selected,2,()=>0).map(c=>c.type),['front','back']);
+});
+test('language fonts use known choices and keep a device fallback',()=>{
+    const empty=fontChoices();
+    assert.deepEqual(empty,{ko:'default',en:'default',ja:'default',zh:'default'});
+    assert.deepEqual(fontChoices({ko:'literata',ja:'constructor',en:{type:'custom'},zh:'sans'}),{...empty,zh:'sans'});
+    const base=fontStack('ja','default');
+    assert.equal(fontStack('ja','noto-serif-jp'),'"Galpi Noto Serif JP",'+base);
+    assert.equal(fontStack('ja','host','"Host",sans-serif'),'"Host",sans-serif,'+base);
+    assert.equal(fontStack('ja','host'),base);
+    assert.match(fontStack('ja','sans'),/^"Yu Gothic"/);
+});
+test('font choices are stored with other settings and older files stay unchanged',async()=>{
+    const io=mock(),s=await openPreferences(io);
+    await s.save(s.cfg);
+    assert.equal(io.data.get(settingsFile).settings.fonts,undefined);
+    const fonts=fontChoices({en:'literata',ko:'host'});
+    await s.save({...s.cfg,fonts});
+    const again=await openPreferences(io);
+    assert.deepEqual(again.cfg.fonts,fonts);
+    await again.save({...again.cfg,enabled:false});
+    assert.deepEqual(io.data.get(settingsFile).settings.fonts,fonts);
 });

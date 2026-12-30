@@ -19,6 +19,7 @@ function settings(input){
     }
     if(![0,1,2].includes(cfg.mode)||![0,1,2].includes(cfg.range)
         ||!Number.isSafeInteger(cfg.limit)||cfg.limit<0||!list(cfg.types)
+        ||!Number.isSafeInteger(cfg.studyLimit)||cfg.studyLimit<1
         ||cfg.types.some(k=>!Object.hasOwn(kinds,k)))invalid();
     data.langs={};
     for(const lang of Object.keys(languages)){

@@ -186,15 +186,53 @@ try{
     await loc('#t1').check();await loc('#t2').check();
     page.once('dialog',d=>d.accept());
     await click('#removeCards');await click('#review');
-    assert.match(await loc('dialog .box').innerText(),/복습 카드가 없어요/);
+    assert.match(await loc('#studyHint').innerText(),/복습 카드가 없어요/);
+    assert.equal(await loc('#start').isDisabled(),true);
     await click('#cards');await loc('#t1').check();await loc('#t2').check();await click('#apply');
-    await click('#review');await click('#typeAnswer');await click('#start');
+    await click('#close');await click('.galpi-open');await click('#review');
+    assert.equal(await loc('#start').innerText(),'복습 시작 (2장)');
+    assert.equal(await loc('dialog main input,dialog main select').count(),0);
+    assert.equal(await loc('#study-review').isDisabled(),true);
+    await click('#study-fresh');assert.equal(await loc('#start').isDisabled(),true);
+    await click('#study-fresh');assert.equal(await loc('#start').isEnabled(),true);
+    await click('#settings');await click('#studyOpts summary');
+    assert.equal(await loc('#studyLimit').inputValue(),'20');
+    await loc('#studyLimit').fill('0');await click('#apply');
+    await loc('.status.error').filter({hasText:'카드 수'}).waitFor();
+    await loc('#studyLimit').fill('2');
+    await click('#cardback');await click('#cardgap');await click('#typing');await click('#apply');
+    await click('#review');assert.equal(await loc('#study-fresh b').innerText(),'6');
+    assert.equal(await loc('#start').innerText(),'복습 시작 (2장)');
+    await page.clock.install();
+    await click('#start');
+    for(const id of ['#grade0','#grade1']){
+        await loc('#typed').waitFor();await click('#reveal');await click(id);
+    }
+    await click('#done');await click('#review');
+    const studyCounts=()=>loc('.studyTargets b').allTextContents();
+    assert.deepEqual(await studyCounts(),['4','0','0']);
+    await page.clock.fastForward(600100);
+    assert.deepEqual(await studyCounts(),['4','0','1']);
+    await page.clock.fastForward(12*3600000);
+    assert.deepEqual(await studyCounts(),['4','1','1']);
+    await click('#settings');await click('#studyOpts summary');
+    await loc('#studyLimit').fill('20');await click('#apply');await click('#review');
+    await shot('study-start',loc('dialog'));
+    await click('#study-fresh');assert.equal(await loc('#start').innerText(),'복습 시작 (2장)');
+    await click('#study-review');assert.equal(await loc('#start').innerText(),'복습 시작 (1장)');
+    await click('#study-fresh');await click('#study-review');
+    assert.equal(await loc('#start').innerText(),'복습 시작 (6장)');
+    await click('#start');
     for(let i=0;i<6;i++){
        await click('#reveal');
        if(i===2)await shot('review');
        await click('#grade2');
     }
-    await click('#done');await shot('list');
+    await click('#done');await click('#review');assert.deepEqual(await studyCounts(),['0','0','0']);
+    assert.equal(await loc('#start').isDisabled(),true);
+    await click('#settings');await click('#studyOpts summary');
+    await click('#cardback');await click('#cardgap');await click('#typing');await click('#apply');
+    await loc('#matches').waitFor();await shot('list');
     assert.equal(await loc('.item .tag,.item small').count(),0);
     assert.doesNotMatch(await loc('.list').innerText(),/영어|시험|행동묘사|B2/);
     await click('#export');
@@ -313,7 +351,7 @@ try{
     await loc('#limit').fill('10');
     await loc('#mode').selectOption('0');
     await click('#studyOpts summary');await click('#study');
-    for(const id of ['auto','cardfront','cardback','cardgap','typing'])assert.equal(await loc('#'+id).isDisabled(),true);
+    for(const id of ['auto','cardfront','cardback','cardgap','typing','studyLimit'])assert.equal(await loc('#'+id).isDisabled(),true);
     await click('#study');
     assert.equal(await loc('#cardfront').isChecked(),true);
     assert.equal(await loc('#auto').isEnabled(),true);
@@ -551,7 +589,7 @@ try{
     await click('#multi');await click('#pickAll');await click('#review');await click('#cards');
     await loc('#t1').check();await click('#apply');
     await click('#review');
-    assert.match(await loc('main .box').innerText(),/전체 2장/);
+    assert.deepEqual(await studyCounts(),['1','0','0']);
     await click('#library');await click('#export');
     const filteredDownload=page.waitForEvent('download');await click('#anki');
     const filteredText=fs.readFileSync(await (await filteredDownload).path(),'utf8');
@@ -746,7 +784,7 @@ try{
  assert.match(await page.locator('.item').innerText(),/give up/);
  assert.ok(assets.includes('src/library/list.js'));
  assert.equal(await page.locator('#recent').count(),0);
- for(const module of ['analysis/model','analysis/results','review','transfer/screen','library/detail','library/edit','library/bulk','library/bulk-tags']){
+ for(const module of ['analysis/model','analysis/results','review','domain/study','transfer/screen','library/detail','library/edit','library/bulk','library/bulk-tags']){
     assert.ok(!assets.includes('src/'+module+'.js'),module+' loaded too early');
  }
  await click('#files');

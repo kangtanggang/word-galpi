@@ -5,7 +5,7 @@ import { esc, options, choices, check } from './ui/view.js';
 
 const instructionLimit=3000;
 const lengthOf=text=>Array.from(text).length;
-const validLimit=value=>value!==''&&Number.isSafeInteger(+value)&&+value>=0;
+const validLimit=(value,min=0)=>value!==''&&Number.isSafeInteger(+value)&&+value>=min;
 
 export function showSettings(a,afterSave){
     const {$,cfg,show,guard,persist,status}=a;
@@ -31,9 +31,11 @@ export function showSettings(a,afterSave){
         ${check('study','자체 복습 사용',cfg.study)}
         <fieldset id="studyFields" aria-label="복습 세부 설정">
         ${check('auto','표현 저장 시 복습 카드 자동 생성',cfg.auto)}
+        <label>한 번에 공부할 카드 수<input id="studyLimit" type="number" min="1" step="1" inputmode="numeric" value="${esc(cfg.studyLimit)}"></label>
         <div class="tagrow">${Object.entries(kinds).map(([k,v])=>check('card'+k,v,cfg.types.includes(k))).join('')}</div>
+        <p class="hint">선택한 유형만 복습에 나와요. 자동 생성도 이 선택을 따라요. 기존 카드와 기록은 유지돼요.</p>
         ${check('typing','답 직접 입력란 표시',cfg.typing)}
-        <p class="hint">기존 카드는 유지돼요. 직접 입력한 답은 원문과 비교해 스스로 평가하세요.</p></fieldset></details>
+        </fieldset></details>
         </section>
         <section id="promptPanel" hidden></section>
         <div class="actions sticky"><button class="primary" id="apply">설정 저장</button></div>`,'settings');
@@ -69,6 +71,8 @@ export function showSettings(a,afterSave){
     limitRange();
     function syncStudy(){
         $('#studyFields').disabled=!$('#study').checked;
+        const field=$('#studyLimit');
+        if($('#studyFields').disabled&&!validLimit(field.value,1))field.value=cfg.studyLimit;
     }
     $('#study').onchange=syncStudy;
     syncStudy();
@@ -162,6 +166,7 @@ export function showSettings(a,afterSave){
     function controls(){
         const types=Object.keys(kinds).filter(k=>$('#card'+k).checked);
         const next={limit:$('#limit').value,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types};
+        next.studyLimit=Number($('#studyLimit').value);
         for(const id of ['enabled','study','auto','typing'])next[id]=$('#'+id).checked;
         return next;
     }
@@ -178,7 +183,14 @@ export function showSettings(a,afterSave){
         const values=controls();
         const limit=Number(values.limit);
         if(!validLimit(values.limit))throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
-        if(values.auto&&values.study&&!values.types.length)throw Error('자동 생성할 카드 유형을 하나 이상 고르세요.');
+        const invalidCount=!validLimit(values.studyLimit,1);
+        if(invalidCount||(values.study&&!values.types.length)){
+            switchTab(false);
+            $('#studyOpts').open=true;
+            $('#studyOpts').scrollIntoView({block:'nearest'});
+            if(invalidCount)throw Error('한 번에 공부할 카드 수를 1 이상의 정수로 지정하세요.');
+            throw Error('복습할 카드 유형을 하나 이상 고르세요.');
+        }
         const langs=structuredClone(draft);
         for(const [lang,opts] of Object.entries(langs)){
             if(lengthOf(opts.prompt)>instructionLimit){

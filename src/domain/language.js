@@ -56,7 +56,7 @@ export function prefs(input={}) {
         if(Array.isArray(opts.exams)&&opts.exams.every(name=>typeof name==='string'))opts.exams=selectedExams(l,opts.exams);
         langs[l]={...opts,analyze:mergedOptions(opts.analyze),save:mergedOptions(opts.save)};
     }
-    return {enabled:true,profile:'',mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false, ...input,langs};
+    return {enabled:true,profile:'',mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false,studyLimit:20, ...input,langs};
 }
 
 export const modes=['선택 표현','문장','문단'];

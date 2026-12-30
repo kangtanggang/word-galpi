@@ -175,6 +175,12 @@ button.tag{border:1px solid var(--line);margin:0}
 #exams{padding:8px 0 12px;border-bottom:1px solid var(--line)}
 #exams .check{gap:8px}
 .prefrow input[type=checkbox]:disabled{cursor:default}
+.studyTargets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.studyTargets button{position:relative;flex-direction:column;gap:4px;padding:13px 2px 10px;border-color:var(--line);color:var(--muted);font-size:14px}
+.studyTargets b{font:600 24px/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
+.studyTargets [aria-pressed=true]{background:var(--wash);color:var(--ink);border-color:var(--rule)}
+.studyTargets [aria-pressed=true] span::before{content:'✓';margin-right:4px}
+.studyTargets button:disabled,#start:disabled{cursor:default}
 #studyFields{border:0;padding:0;margin:0;min-width:0}
 #studyFields:disabled,#limit:disabled{opacity:.55}
 #studyFields:disabled .check,#studyFields input:disabled,#limit:disabled{cursor:not-allowed}

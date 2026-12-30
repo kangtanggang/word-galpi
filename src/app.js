@@ -97,8 +97,11 @@ export async function openNotebook({ui,context,selection,sync,files}) {
             }
         };
     }
+    let screen;
     function show(html,highlight='',afterSettings){
         if(controller.signal.aborted)return;
+        screen?.abort();
+        screen=new AbortController();
         watchChanges();
         const date=new Date();
         const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join(' / ');
@@ -111,6 +114,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         $('#library').onclick=guard(()=>{if(canLeave())return library();});
         if(highlight!=='settings')$('#settings').onclick=guard(()=>settings(afterSettings));
         dialog.scrollTop=0;
+        return screen.signal;
     }
     async function library(){
         const mod=await import('./library/list.js');
@@ -131,7 +135,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
     }
     const a={$,all,show,status,guard,db,dialog,context,cfg,persist,rememberLibrary,demo,library,settings,selection,lookup:openSelection,watchChanges,signal:controller.signal};
     dialog.oncancel=e=>{e.preventDefault();closeDialog();};
-    dialog.onclose=()=>{watchChanges();controller.abort();dialog.replaceChildren();dialog.remove();};
+    dialog.onclose=()=>{watchChanges();screen?.abort();controller.abort();dialog.replaceChildren();dialog.remove();};
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.showModal();
     show('<p class="box">단어장을 열고 있어요…</p>');

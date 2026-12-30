@@ -1,40 +1,64 @@
 import { detailValue } from './domain/words.js';
 import { kinds, blank, grade } from './domain/cards.js';
-import { key, wordKey } from './domain/text.js';
-import { esc, options, check, input, marked, extras } from './ui/view.js';
+import { key } from './domain/text.js';
+import { studyPlan } from './domain/study.js';
+import { esc, input, marked, extras } from './ui/view.js';
 
 const grades=['다시','어려움','보통','쉬움'];
 const delay=d=>!d?'10분':d<1?Math.round(d*24)+'시간':Number(d.toFixed(1))+'일';
 
+const targets={fresh:'새 카드',review:'복습',retry:'재학습'};
+
 export function startStudy(a,words,manageCards){
-    const {$,show,all,guard,cfg}=a;
-    const cards=[];
-    for(const w of words)for(const s of w.senses)for(const c of s.cards){
-        cards.push({word:wordKey(w),sense:s.id,type:c.type,ref:c.ref,due:c.due,last:c.last});
-    }
-    const header='<div class="bar"><h2>카드 복습</h2><button class="plain" id="cards">카드 관리</button></div>';
-    if(!cards.length){
-        show(header+'<p class="box">선택한 표현에 복습 카드가 없어요. 카드 관리에서 만들어 주세요.</p>');
-        $('#cards').onclick=manageCards;
-        return;
-    }
-    const due=cards.filter(c=>c.due<=Date.now()).length;
-    show(`${header}<div class="box">선택 범위 · ${words.length}개 표현<br>오늘 복습 ${due}장 / 전체 ${cards.length}장</div>
-        <label>복습 대상<select id="target">${options({due:'오늘 복습',new:'새 카드',hard:'다시 · 어려움',all:'전체 카드'},due?'due':'all')}</select></label>
-        ${Object.entries(kinds).map(([id,name])=>check(id,name+' · '+cards.filter(c=>c.type===id).length,true)).join('')}
-        <label>한 번에 공부할 카드 수<input id="amount" type="number" min="1" value="20"></label>
-        ${check('typeAnswer','직접 입력',cfg.typing)}
-        <p class="hint">평가하면 다음 복습일이 갱신돼요. 평가 전에는 옆으로 밀어 다른 카드를 볼 수 있어요.</p>
-        <div class="actions"><button id="start" class="primary">복습 시작</button></div>`);
+    const {$,show,guard,cfg}=a;
+    const plan=studyPlan(words,cfg.types);
+    const selected=new Set(Object.keys(targets));
+    const signal=show(`<div class="bar"><h2>카드 복습</h2><button class="plain" id="cards">카드 관리</button></div>
+        <div class="studyTargets" role="group" aria-label="복습 대상">
+            ${Object.entries(targets).map(([id,label])=>`<button id="study-${id}" aria-pressed="false">
+                <span>${label}</span><b>0</b></button>`).join('')}
+        </div>
+        <p id="studyHint" class="hint" hidden></p>
+        <div class="actions"><button id="start" class="primary" aria-live="polite"></button></div>`);
     $('#cards').onclick=manageCards;
-    $('#start').onclick=guard(()=>{
-        const target=$('#target').value;
-        const eligible=c=>({due:c.due<=Date.now(),all:true,new:!c.due,hard:c.last===0||c.last===1})[target];
-        const queue=cards.filter(c=>$('#'+c.type).checked&&eligible(c)).sort((a,b)=>a.due-b.due).slice(0,+$('#amount').value);
-        if(!queue.length)throw Error('해당하는 카드가 없어요. 유형과 수량을 확인하세요.');
-        play(a,queue,$('#typeAnswer').checked);
-    });
+    const start=$('#start'),hint=$('#studyHint');
+    const buttons=Object.keys(targets).map(id=>[id,$('#study-'+id)]);
+    function render(){
+        let available=0,count=0;
+        for(const [id,button] of buttons){
+            const n=plan.groups[id].length;
+            const active=n>0&&selected.has(id);
+            button.querySelector('b').textContent=n;
+            button.disabled=!n;
+            button.setAttribute('aria-pressed',String(active));
+            available+=n;
+            if(active)count+=n;
+        }
+        hint.hidden=available>0;
+        if(!available){
+            if(!plan.total)hint.textContent='복습 카드가 없어요. 카드 관리에서 만들어 주세요.';
+            else if(!plan.enabled)hint.textContent='설정에서 선택한 유형의 카드가 없어요. 카드 관리에서 추가할 수 있어요.';
+            else hint.textContent='지금 복습할 카드가 없어요.';
+        }
+        start.disabled=!count;
+        start.textContent='복습 시작 ('+Math.min(cfg.studyLimit,count)+'장)';
+    }
+    for(const [id,button] of buttons)button.onclick=()=>{
+        if(!selected.delete(id))selected.add(id);
+        render();
+    };
+    // Refresh only at the next due time while this screen is open.
+    let timer;
+    function refresh(){
+        const next=plan.release(Date.now());
+        render();
+        if(next!==undefined)timer=setTimeout(refresh,Math.min(2147483647,Math.max(1000,next-Date.now())));
+    }
+    signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+    refresh();
+    start.onclick=guard(()=>play(a,plan.queue(selected,cfg.studyLimit),cfg.typing));
 }
+
 function play(a,queue,typing){
     const {$,show,guard,db}=a;
     let current=0,done=0;

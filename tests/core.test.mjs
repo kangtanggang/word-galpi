@@ -7,6 +7,7 @@ import { searchIndex, exampleGroups } from '../src/domain/search.js';
 import { highlight } from '../src/library/search-view.js';
 import { autoTags, previousTags, prepareTags, commonTagDraft, commonTagCounts, renameCommonTag, tagsOf, wordView } from '../src/domain/tags.js';
 import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
+import { studyPlan } from '../src/domain/study.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
 import { openPreferences } from '../src/preferences.js';
@@ -746,4 +747,51 @@ test('bulk tag draft keeps binary states reversible and only emits changed words
     draft.add('새 태그');draft.toggle('공통');
     assert.deepEqual(draft.changedWords(),[{tags:['첫째','새 태그']},{tags:['첫째','새 태그']}]);
     assert.deepEqual(words,[{tags:['첫째','공통']},{tags:['공통']}]);
+});
+
+test('study targets partition due cards and prioritize retry, then review, then new',()=>{
+    const w=word(9),s=w.senses[0];
+    s.cards=[{due:0,type:'front'}, {due:5,last:1,type:'back'},
+        ...[ {due:8,last:0}, {due:4,last:2}, {due:10,last:0}, {due:11,last:3} ].map((c,i)=>({...c,type:'gap',ref:'ex'+i}))];
+    const before=structuredClone(w);
+    const plan=studyPlan([w],['front','back','gap']);
+    const all=new Set(['fresh','review','retry']);
+    assert.equal(plan.release(8),10);
+    assert.deepEqual(plan.queue(all,20).map(c=>c.due),[8,4,5,0]);
+    assert.deepEqual(plan.queue(new Set(['fresh','review']),2).map(c=>c.due),[4,5]);
+    assert.equal(plan.release(10),11);
+    assert.deepEqual(plan.queue(all,3).map(c=>c.due),[8,10,4]);
+    assert.equal(plan.release(12),undefined);
+    assert.equal(plan.queue(all,20).length,6);
+    assert.equal(plan.queue(new Set(),20).length,0);
+    assert.deepEqual(w,before);
+});
+test('disabled card types keep their records but stay out of the study queue',()=>{
+    const w=word(4);
+    w.senses[0].cards.push({type:'back',due:120,last:0,seen:3,interval:0});
+    const before=structuredClone(w);
+    const plan=studyPlan([w],['front']);
+    assert.equal(plan.total,2);
+    assert.equal(plan.enabled,1);
+    assert.equal(plan.release(200),undefined);
+    assert.equal(plan.groups.retry.length,0);
+    const other=studyPlan([w],['back']);
+    assert.equal(other.release(119),120);
+    assert.equal(other.groups.retry.length,0);
+    other.release(120);
+    assert.equal(other.groups.retry.length,1);
+    assert.deepEqual(w,before);
+});
+test('study limit defaults to 20 on existing settings and validates before writing',async()=>{
+    const io=mock(),initial=await openPreferences(io);
+    await initial.save({...initial.cfg,typing:true,auto:false,types:['back']});
+    delete io.data.get(settingsFile).settings.studyLimit;
+    const session=await openPreferences(io);
+    assert.equal(session.cfg.studyLimit,20);
+    for(const value of [0,-1,1.5,'9',Infinity])await assert.rejects(()=>session.save({...session.cfg,studyLimit:value}));
+    await session.save({...session.cfg,studyLimit:7});
+    const {cfg}=await openPreferences(io);
+    assert.equal(cfg.studyLimit,7);
+    assert.deepEqual(cfg.types,['back']);
+    assert.ok(cfg.typing&&!cfg.auto);
 });

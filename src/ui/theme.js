@@ -206,6 +206,13 @@ button.tag{border:1px solid var(--line);margin:0}
 .detailChoices button{min-height:32px;padding:5px 9px;font-size:13px;font-weight:500;border-color:var(--line)}
 #before{margin-top:14px}
 .flash{touch-action:pan-y}
+.studyClue{position:relative;display:grid;align-items:center;min-height:44px;margin-top:5px}
+#clueText{white-space:pre-wrap}
+#clueText[aria-hidden=true]{filter:blur(5px);user-select:none;-webkit-user-select:none;pointer-events:none}
+#clueToggle{position:absolute;inset:0;z-index:1;width:100%;padding:0;border:0;background:transparent;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#clueToggle span{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--paper);font-size:13px}
+#clueToggle svg{width:16px;height:16px}
+#clueToggle[aria-expanded=true] span{visibility:hidden}
 .flash .short{font-size:22px;line-height:1.5}
 .flash .example,.grid .example{white-space:pre-wrap}
 .flash .fact{margin:6px 0}

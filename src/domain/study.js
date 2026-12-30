@@ -22,12 +22,16 @@ export function studyPlan(words,types){
         }
         return scheduled[index]?.due;
     }
-    function queue(selected,limit){
+    function queue(selected,limit,random=Math.random){
         const jobs=[];
         for(const id of ['retry','review','fresh']){
             if(!selected.has(id))continue;
-            for(const card of groups[id]){
-                jobs.push(card);
+            // Draw without replacement from the entire group, even for a short session.
+            const pool=groups[id].slice();
+            for(let end=pool.length;end>0;end--){
+                const pick=Math.floor(random()*end);
+                jobs.push(pool[pick]);
+                pool[pick]=pool[end-1];
                 if(jobs.length===limit)return jobs;
             }
         }

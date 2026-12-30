@@ -223,11 +223,47 @@ try{
     await click('#study-fresh');await click('#study-review');
     assert.equal(await loc('#start').innerText(),'복습 시작 (6장)');
     await click('#start');
+    const seenTypes=new Set();
+    const clue=loc('#clueText'),toggle=loc('#clueToggle');
+    const masked=()=>clue.evaluate(el=>getComputedStyle(el).filter!=='none'&&el.getAttribute('aria-hidden')==='true');
+    const revealHint=()=>mobile?toggle.tap():toggle.press('Space');
     for(let i=0;i<6;i++){
+       await toggle.waitFor();
+       const type=await loc('dialog main > .bar b').innerText();
+       const kind={'플래시카드':'front','역방향':'back','원문 빈칸':'gap'}[type];
+       const first=!seenTypes.has(kind);
+       seenTypes.add(kind);
+       assert.ok(await masked());
+       assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+       if(kind==='gap')assert.match(await loc('.flash h1').innerText(),/_____/);
+       if(kind==='front')assert.match(await clue.innerText(),/window/);
+       if(kind==='back')assert.doesNotMatch(await clue.innerText(),/window/);
+       const dimensions=()=>loc('.flash').evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+       const beforeHint=await dimensions();
+       if(first)await shot('study-'+kind+'-blur',loc('dialog'));
+       await revealHint();
+       assert.equal(await clue.evaluate(el=>getComputedStyle(el).filter),'none');
+       assert.equal(await clue.getAttribute('aria-hidden'),'false');
+       assert.deepEqual(await dimensions(),beforeHint);
+       assert.ok(await loc('#answer').isHidden());
+       if(first)await shot('study-'+kind+'-open',loc('dialog'));
+       if(!i){
+           const question=await loc('.flash h1').innerText();
+           await click('#next');assert.ok(await masked());
+           await click('#previous');assert.ok(await masked());
+           assert.equal(await loc('.flash h1').innerText(),question);
+           await revealHint();
+       }
+       if(first){await revealHint();assert.ok(await masked());}
        await click('#reveal');
-       if(i===2)await shot('review');
+       assert.equal(await toggle.count(),0);
+       assert.equal(await clue.evaluate(el=>getComputedStyle(el).filter),'none');
+       assert.ok(await loc('#answer').isVisible());
+       assert.match(await loc('.flash').innerText(),/window/);
+       if(kind==='gap'&&first)await shot('review');
        await click('#grade2');
     }
+    assert.deepEqual([...seenTypes].sort(),['back','front','gap']);
     await click('#done');await click('#review');assert.deepEqual(await studyCounts(),['0','0','0']);
     assert.equal(await loc('#start').isDisabled(),true);
     await click('#settings');await click('#studyOpts summary');
@@ -613,6 +649,9 @@ try{
     await polyphone.click();await click('#editWord');page.once('dialog',d=>d.accept());await click('#remove');
     await click('#manual');await loc('#term').fill('run');await loc('#meaning0').fill('달리다');
     await click('#save');await loc('.item').nth(4).waitFor();
+    await searchFor('달리다','1개 표현');await click('#review');await click('#start');
+    await loc('#reveal').waitFor();assert.equal(await toggle.count(),0);
+    await click('#reveal');assert.match(await loc('#answer').innerText(),/달리다/);
     await click('#settings');
     assert.equal(await loc('#ask-exam').isChecked(),true);
     assert.equal(await loc('#ask-relations').isChecked(),true);

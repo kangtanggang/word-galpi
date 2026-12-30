@@ -757,10 +757,10 @@ test('study targets partition due cards and prioritize retry, then review, then 
     const plan=studyPlan([w],['front','back','gap']);
     const all=new Set(['fresh','review','retry']);
     assert.equal(plan.release(8),10);
-    assert.deepEqual(plan.queue(all,20).map(c=>c.due),[8,4,5,0]);
-    assert.deepEqual(plan.queue(new Set(['fresh','review']),2).map(c=>c.due),[4,5]);
+    assert.deepEqual(plan.queue(all,20,()=>0).map(c=>c.due),[8,4,5,0]);
+    assert.deepEqual(plan.queue(new Set(['fresh','review']),2,()=>0).map(c=>c.due),[4,5]);
     assert.equal(plan.release(10),11);
-    assert.deepEqual(plan.queue(all,3).map(c=>c.due),[8,10,4]);
+    assert.deepEqual(plan.queue(all,3,()=>0).map(c=>c.due),[8,10,4]);
     assert.equal(plan.release(12),undefined);
     assert.equal(plan.queue(all,20).length,6);
     assert.equal(plan.queue(new Set(),20).length,0);
@@ -794,4 +794,25 @@ test('study limit defaults to 20 on existing settings and validates before writi
     assert.equal(cfg.studyLimit,7);
     assert.deepEqual(cfg.types,['back']);
     assert.ok(cfg.typing&&!cfg.auto);
+});
+
+test('a short study session samples the entire eligible group without changing stored order',()=>{
+    const words=Array.from({length:6},(_,i)=>word(i));
+    const plan=studyPlan(words,['front']);
+    const selected=new Set(['fresh']),before=structuredClone(plan.groups);
+    const last=plan.queue(selected,2,()=>0.999);
+    assert.deepEqual(last.map(c=>c.word),words.slice(-2).reverse().map(wordKey));
+    const first=plan.queue(selected,2,()=>0);
+    assert.equal(first[0].word,wordKey(words[0]));
+    assert.deepEqual(plan.groups,before);
+    assert.equal(new Set(plan.queue(selected,20).map(c=>c.word)).size,words.length);
+});
+test('shuffle preserves priority and allows consecutive types of one word',()=>{
+    const w=word(1),s=w.senses[0];
+    s.cards=[{type:'front',due:7,last:0},{type:'back',due:9,last:0},{type:'gap',ref:'ex',due:1,last:1},{type:'gap',ref:'new',due:0}];
+    const plan=studyPlan([w],['front','back','gap']);
+    plan.release(10);
+    const selected=new Set(['retry','review','fresh']);
+    assert.deepEqual(plan.queue(selected,4,()=>0.99).map(c=>c.due),[9,7,1,0]);
+    assert.deepEqual(plan.queue(selected,2,()=>0).map(c=>c.type),['front','back']);
 });

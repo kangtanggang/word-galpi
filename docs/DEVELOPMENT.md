@@ -96,13 +96,20 @@ npm run test:ui
 3. 테스트와 체험판 빌드를 확인하고 커밋합니다. 제목은 한 줄로 짧게 쓰고 세부 변경과 검증 결과는 본문에 적습니다.
 4. 커밋된 소스로 설치 ZIP을 만들고 파일명과 내부 `manifest.json`의 버전을 대조합니다. 그 커밋에 `v`와 제품 버전을 합친 태그를 붙입니다.
 
+## 설치용 main 갱신
+
+1. 개발용 저장소는 `git clone --branch dev https://github.com/kangtanggang/word-galpi.git`으로 받습니다. 로컬 main이 없으면 `git branch --track main origin/main`으로 연결합니다.
+2. 원격과 로컬 차이를 확인하고 dev에서 개발과 검증을 완료해 커밋합니다. 버전 태그는 검증한 dev 커밋에 붙입니다.
+3. 배포할 때 dev에서 `npm run stage:main`을 실행합니다. 테스트를 통과하면 도구가 dev의 manifest.json, index.js, src, fonts와 글꼴 라이선스로 로컬 main에 새 커밋을 만듭니다. 실행 내용이 같으면 건너뜁니다. 작업 폴더와 기존 이력은 유지합니다.
+4. `git diff --exit-code dev main -- manifest.json index.js src fonts`와 `git ls-tree --name-only main`으로 확인합니다. dev 전체를 main에 병합하지 않습니다. 원격 게시를 요청받은 경우에만 범위에 맞게 푸시합니다. 두 브랜치를 함께 게시할 때는 `git push --atomic -u origin dev main`을 사용합니다.
+
 ## 설치 ZIP과 공개 저장소
 
 `npm run pack:extension`은 커밋된 HEAD에서 실행 파일, 글꼴과 라이선스, 사용법·변경 이력·로드맵을 골라 `dist/word-galpi-1.9.0.zip`을 만듭니다. 작업 중인 변경은 포함하지 않습니다. Git 이력이 없는 소스 ZIP으로는 패키징할 수 없습니다.
 
-- 개발 기준은 [공개 저장소](https://github.com/kangtanggang/word-galpi)의 `main`입니다. 작업 전 원격과 로컬 차이를 확인하고 기존 변경을 보존합니다. 이슈·커밋·첨부 파일에 실제 채팅, 이메일, 키, 프로필과 사용자 백업을 넣지 않습니다.
+- 개발 기준은 [공개 저장소](https://github.com/kangtanggang/word-galpi)의 `dev`입니다. 작업 전 원격과 로컬 차이를 확인하고 기존 변경을 보존합니다. 이슈·커밋·첨부 파일에 실제 채팅, 이메일, 키, 프로필과 사용자 백업을 넣지 않습니다.
 - 커밋은 프로젝트 명의로 기록합니다. 기존 버전 태그는 유지합니다. 브랜치와 태그의 원격 푸시, GitHub Release 게시는 명시적으로 요청받은 범위에서만 진행합니다.
-- [GitHub Actions](https://github.com/kangtanggang/word-galpi/actions/workflows/check.yml)는 `main`과 `v*` 태그 푸시, 풀 리퀘스트, 수동 실행 시 기본 테스트·체험판 빌드·패키징을 수행합니다. 설치 ZIP과 체험판은 `word-galpi-build`에 7일간 보관합니다. 브라우저 검사는 로컬에서 수행합니다. 릴리스는 자동 게시되지 않습니다.
+- [GitHub Actions](https://github.com/kangtanggang/word-galpi/actions/workflows/check.yml)는 `dev`와 `v*` 태그 푸시, `dev` 대상 풀 리퀘스트에서 기본 테스트·체험판 빌드·패키징을 수행합니다. 설치 ZIP과 체험판은 `word-galpi-build`에 7일간 보관합니다. 브라우저 검사는 로컬에서 수행합니다. 릴리스는 자동 게시되지 않습니다.
 - `package.json`의 `"private": true`는 [npm 패키지 게시를 막는 설정](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#private)입니다. GitHub 공개 범위와는 별개입니다.
 
 ## 연동 자료

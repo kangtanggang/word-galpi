@@ -14,6 +14,8 @@
 
 ### 저장소 주소로 설치하기
 
+기본 브랜치 `main`은 설치용입니다. 개발 소스, 테스트와 문서는 [dev 브랜치](https://github.com/kangtanggang/word-galpi/tree/dev)에 있습니다. 설치 주소에는 브랜치 이름을 붙이지 않습니다.
+
 1. SillyTavern 상단의 **확장 → 확장 설치(Install extension)**를 엽니다.
 2. 아래 주소를 붙여 넣고 설치한 뒤 새로고침합니다.
 
@@ -28,9 +30,9 @@
 
 ### ZIP으로 수동 설치하기
 
-이미 주소로 설치했다면 이 단계는 건너뛰세요. 설치 ZIP이 필요하면 GitHub에 로그인한 뒤 [자동 검사 목록](https://github.com/kangtanggang/word-galpi/actions/workflows/check.yml)에서 원하는 `main` 커밋의 성공한 실행을 엽니다. **Artifacts → word-galpi-build**를 내려받아 압축을 풀면 설치 ZIP과 체험판이 나옵니다. 보관 기간은 7일입니다.
+이미 주소로 설치했다면 이 단계는 건너뛰세요. 설치 ZIP이 필요하면 GitHub에 로그인한 뒤 [자동 검사 목록](https://github.com/kangtanggang/word-galpi/actions/workflows/check.yml)에서 원하는 `dev` 커밋의 성공한 실행을 엽니다. **Artifacts → word-galpi-build**를 내려받아 압축을 풀면 설치 ZIP과 체험판이 나옵니다. 보관 기간은 7일입니다.
 
-1. 안쪽의 `word-galpi-1.9.0.zip`을 풉니다. `manifest.json`, `index.js`, `src/`가 함께 있는 `word-galpi` 폴더를 찾습니다.
+1. 안쪽의 `word-galpi-1.9.0.zip`을 풉니다. `manifest.json`, `index.js`, `src/`, `fonts/`가 함께 있는 `word-galpi` 폴더를 찾습니다.
 2. 서버의 `data/<사용자 핸들>/extensions/` 아래에 폴더를 통째로 넣습니다. 기본 계정이라면 `SillyTavern/data/default-user/extensions/word-galpi/manifest.json`이 있어야 합니다. 호스팅과 Docker에서는 서버의 영구 데이터 경로를 확인하세요.
 3. 새로고침 후 위의 3~4단계를 따릅니다. 목록에 보이지 않으면 폴더가 두 겹인지 확인하고 서버를 다시 시작하세요.
 

@@ -1,10 +1,10 @@
 name: Galpi checks
 on:
   push:
-    branches: [main]
+    branches: [dev]
     tags: ['v*']
   pull_request:
-  workflow_dispatch:
+    branches: [dev]
 permissions:
   contents: read
 jobs:

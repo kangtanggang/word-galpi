@@ -1,8 +1,10 @@
 # 갈피 개발 인계서
 
-[작업 지침](../AGENTS.md) · [공개 저장소](https://github.com/kangtanggang/word-galpi) · `main` · 제품 버전 **1.9.0**
+[작업 지침](../AGENTS.md) · [공개 저장소](https://github.com/kangtanggang/word-galpi) · `dev` · 제품 버전 **1.9.0**
 
 ## 현재 상태
+
+- 개발과 문서는 `dev`, 설치는 `main`을 사용한다. `npm run stage:main`은 테스트 후 설치 파일만 로컬 main에 반영한다. 게시 여부는 원격과 비교해 확인한다.
 
 - 스프링 장식을 없앤 모눈 노트가 유일한 화면 모양이다. 테마 선택 기능은 아직 없다. 사용자는 모눈 노트, 줄 공책, 단어 카드, 밤을 모두 원하며 하나씩 다듬기로 했다. 대화에서 본 시안은 확정된 화면이 아니다.
 - 글꼴은 언어별로 고른다. 선택지는 `src/domain/fonts.js`에 있고 `src/ui/fonts.js`가 고른 글꼴만 등록해 창에 CSS 변수로 적용한다. 자체 글꼴 6종은 OFL 1.1이며 [글꼴 문서](FONTS.md)의 확인 기준을 지켜야 한다. 직접 입력은 쓸 일이 적어 출시 전에 뺐다. 원문이나 표제어를 새로 표시할 때는 `lang` 속성을 붙여야 해당 글꼴이 적용된다.
@@ -30,6 +32,6 @@
 
 ## 다른 AI에 전달할 요청문
 
-> https://github.com/kangtanggang/word-galpi 의 main을 기준으로 AGENTS.md와 docs/HANDOFF.md를 먼저 읽어 줘. 작업과 관련된 문서만 추가로 확인하고 기존 변경을 보존해 줘. 작업 후 검증 결과와 남은 한계를 인계서에 갱신해 줘. 별도 요청 없이 원격에 게시하지 마. 이번 작업은 [여기에 요청 입력]이야.
+> https://github.com/kangtanggang/word-galpi/tree/dev 의 dev를 기준으로 AGENTS.md와 docs/HANDOFF.md를 먼저 읽어 줘. 작업과 관련된 문서만 추가로 확인하고 기존 변경을 보존해 줘. 작업 후 검증 결과와 남은 한계를 인계서에 갱신해 줘. 별도 요청 없이 원격에 게시하지 마. 이번 작업은 [여기에 요청 입력]이야.
 
 링크에는 푸시한 내용만 보인다. 파일로 인계할 때는 문서와 테스트가 포함된 소스 ZIP을 사용한다.

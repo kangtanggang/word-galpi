@@ -3,9 +3,21 @@ import { recentAnalysis } from '../analysis/recent.js';
 import { languages } from '../domain/language.js';
 import { detailValue } from '../domain/words.js';
 import { key, unique, tagsOf } from '../domain/text.js';
-import { esc, options, check, tags } from '../ui/view.js';
+import { esc, options, check } from '../ui/view.js';
 
 const pageSize=30;
+function wordSummary(w){
+    const {lang,senses}=w;
+    const readings=lang==='ja'||lang==='zh'?senses.map(s=>s.reading?.trim()||''):[];
+    const separate=readings.some(value=>value!==readings[0]);
+    const reading=value=>value?` <small lang="${esc(lang)}">${esc(value)}</small>`:'';
+    const star=w.star?'<span role="img" aria-label="즐겨찾기">★</span>':'';
+    const title=`<span><b class="term" lang="${esc(lang)}">${esc(w.term)}</b>${separate?'':reading(readings[0])}</span>`;
+    const meanings=separate
+        ?senses.map((s,i)=>`<span>${esc(s.meaning)}${reading(readings[i])}</span>`).join('')
+        :`<span>${esc(senses.map(s=>s.meaning).join(' · '))}</span>`;
+    return `<span class="wordTitle">${title}${star}</span>${meanings}`;
+}
 function searchable(w){
     const parts=[w.term,...tagsOf(w)];
     for(const s of w.senses){
@@ -85,8 +97,7 @@ export async function showLibrary(a) {
         $('#bulk').hidden=!multi;
         $('#multi').textContent=multi?'완료':'선택';
         $('.list').innerHTML=rows.map((w,i)=>`<div class="wordrow">${multi?check('select'+i,'',picked.has(w.id),'aria-label="선택"'):''}
-           <button class="item"><span class="bar"><b class="term">${w.star?'★ ':''}${esc(w.term)}</b><small>${languages[w.lang]}</small></span>
-           <span>${esc(w.senses.map(s=>s.meaning).join(' · '))}</span><span>${tags(tagsOf(w).slice(0,6))}</span></button></div>`).join('')||
+           <button class="item">${wordSummary(w)}</button></div>`).join('')||
            `<p class="box">${words.length?'조건에 맞는 표현이 없어요.':'채팅 원문을 선택하고 책 버튼을 눌러 첫 표현을 저장하세요.'}</p>`;
         $('.list').scrollTop=0;
         all('.item').forEach((button,i)=>{

@@ -56,8 +56,8 @@ nav button{border:0;font-size:14px;color:var(--muted);min-height:38px;padding:6p
 nav .active{box-shadow:inset 0 -2px var(--ink);color:var(--ink)}
 .item{width:100%;gap:2px;align-items:flex-start;flex-direction:column;background:none;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:left;padding:13px 5px;font-weight:400}
 .term{font-size:22px;line-height:1.25;color:var(--ink)}
-.item .bar{width:100%;flex-wrap:nowrap}
-.item small{flex:none}
+.item .wordTitle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.item small{margin-left:5px;font:14px/1.5 sans-serif;letter-spacing:normal}
 .list{max-height:38vh;max-height:38dvh;overflow:auto;min-height:105px}
 .box{margin-top:16px}
 .flash{min-height:230px;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:30px 18px;margin-top:14px}
@@ -148,7 +148,7 @@ button.tag{border:1px solid var(--line);margin:0}
 #grade2{background:var(--action);color:white}#grade2 small{color:white}
 #grade0{color:var(--muted);border-style:dashed}
 .wordrow{display:flex;align-items:center;gap:10px}
-.wordrow .bar>*{min-width:0}
+.wordrow .item,.wordTitle>*{min-width:0}
 .list{overscroll-behavior:contain}
 .sense{margin-top:16px;border-top:1px solid var(--rule);padding-top:8px}
 #before{margin-top:14px}

@@ -124,6 +124,8 @@ try{
        await click('#grade2');
     }
     await click('#done');await shot('list');
+    assert.equal(await loc('.item .tag,.item small').count(),0);
+    assert.doesNotMatch(await loc('.list').innerText(),/영어|시험|행동묘사|B2/);
     await click('#export');
     const dl=page.waitForEvent('download');await click('#backup');
     const backup=await (await dl).path();
@@ -141,6 +143,8 @@ try{
     await click('#library');
     const linger=loc('.item').filter({hasText:'linger'});
     await linger.click();
+    assert.match(await loc('#tags').inputValue(),/시험/);
+    assert.equal(await loc('#lang').inputValue(),'en');
     await loc('#ex0-0sentence').fill('They lingered outside.');
     await click('#save');await click('#recent');
     await loc('#dest0').selectOption({index:1});
@@ -272,8 +276,31 @@ try{
         await click('#analyze');await click('#save');await click('#read');
     }
     await click('.galpi-open');assert.equal(await loc('.item').count(),4);
+    const chinese=loc('.item').filter({hasText:'忍不住'});
+    assert.equal(await chinese.locator('small').innerText(),'rěn bu zhù');
+    assert.equal(await loc('.item').filter({hasText:'気にする'}).locator('small').innerText(),'きにする');
+    assert.doesNotMatch(await loc('.list').innerText(),/일본어|중국어|영어|HSK|N3/);
+    await chinese.click();await click('#fav');await click('#save');
+    await chinese.locator('[aria-label="즐겨찾기"]').waitFor();
+    assert.equal(await loc('.item [aria-label="즐겨찾기"]').count(),1);
     assert.ok(await loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
     await shot('languages');
+    await click('#manual');await loc('#lang').selectOption('zh');
+    await loc('#term').fill('行');await loc('#meaning0').fill('가다');
+    await click('.sense details:last-child summary');await loc('#reading0').fill('xíng');
+    await click('#addSense');await loc('#meaning1').fill('줄');
+    await loc('.sense').nth(1).locator('details:last-child summary').click();
+    await loc('#reading1').fill('háng');await click('#save');
+    const polyphone=loc('.item').filter({hasText:'行'});
+    await polyphone.waitFor();
+    assert.deepEqual(await polyphone.locator(':scope > span').allTextContents(),['行','가다 xíng','줄 háng']);
+    await polyphone.click();
+    await loc('#meaning1').fill('가능하다');
+    await loc('.sense').nth(1).locator('details:last-child summary').click();
+    await loc('#reading1').fill('xíng');await click('#save');
+    await polyphone.waitFor();
+    assert.deepEqual(await polyphone.locator(':scope > span').allTextContents(),['行 xíng','가다 · 가능하다']);
+    await polyphone.click();page.once('dialog',d=>d.accept());await click('#remove');
     await click('#manual');await loc('#term').fill('run');await loc('#meaning0').fill('달리다');
     await click('#save');await loc('.item').nth(4).waitFor();
     await click('#settings');

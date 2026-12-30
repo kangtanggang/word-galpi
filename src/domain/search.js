@@ -4,7 +4,7 @@ import { autoTags, previousTags } from './tags.js';
 import { key, normalize } from './text.js';
 
 // Reading aliases are for lookup only. Keep the spelling and tones in the notebook.
-function readingKey(lang,value){
+export function readingKey(lang,value){
     if(lang==='ja')return value.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
     if(lang==='zh')return value.normalize('NFD').replace(/[\u0300\u0301\u0304\u030c\s]/g,'').normalize('NFC').replaceAll('ü','v');
     return value;

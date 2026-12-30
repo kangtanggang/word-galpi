@@ -10,6 +10,16 @@ export const situations='일상회화 문어체 격식체 감정묘사 행동묘
 export const types='명사 대명사 동사 형용사 부사 전치사 조사 접속사 감탄사 숙어 구동사 관용구 연어 성어 의성어 의태어 기타'.split(' ');
 const tagFields={level:'난이도 태그',type:'어휘 유형 태그',usage:'사용 상황 태그',exam:'시험 관련 태그'};
 export const tagKeys=Object.keys(tagFields);
+
+export function libraryView(input={}){
+    const groups={};
+    for(const id of [...tagKeys,'custom']){
+        const tags=input.groups?.[id];
+        groups[id]=Array.isArray(tags)?[...new Set(tags.filter(t=>typeof t==='string'&&t))]:[];
+    }
+    return {sort:['oldest','dictionary'].includes(input.sort)?input.sort:'recent',
+        star:input.star===true,tagMode:input.tagMode==='all'?'all':'any',groups};
+}
 export const optional={
     reading:'발음', translation:'원문 번역',literal:'직역',nuance:'뉘앙스·용법',
     relations:'유의어·반의어',pairs:'함께 쓰이는 표현',extra:'추가 예문',origin:'어원',family:'파생어',

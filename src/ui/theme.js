@@ -126,6 +126,22 @@ details>summary{font-weight:600;color:var(--ink)}
 .tagrow button{padding:6px 10px;min-height:35px;font-size:13px}
 button.tag{border:1px solid var(--line);margin:0}
 .tag.picked{background:var(--action);color:white}
+.filterBar{gap:4px;margin-top:4px}
+#favorites[aria-pressed=true],#filters[aria-expanded=true]{color:var(--action);background:var(--wash)}
+#filtersPanel{padding:8px 10px 0;border:1px solid var(--line);border-radius:5px;margin:2px 0 7px}
+#taglist{max-height:36dvh}
+@media(max-width:560px){
+ #matches+.list{max-height:44dvh}
+ #filtersPanel:not([hidden])~.list{max-height:34dvh}
+ #taglist{max-height:30dvh}
+}
+#taglist{overflow:auto;font-size:13px}
+#taglist section+section{margin-top:6px}
+#taglist .tagChoices{max-height:none;overflow:visible}
+#taglist button.tag{max-width:100%;overflow-wrap:anywhere}
+#taglist .picked{background:var(--action);color:white}
+#tagMode{width:auto;margin:0;padding:3px 5px;font-size:13px}
+#activeTags #clear{margin-left:auto;border:0;background:transparent;color:var(--muted)}
 .tagEditor{margin-top:10px}
 .tagEditor .label{color:var(--muted)}
 .tagLine,.tagChoices{display:flex;align-items:center;flex-wrap:wrap;gap:7px 5px;padding:4px 0}

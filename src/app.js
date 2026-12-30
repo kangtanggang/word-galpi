@@ -24,6 +24,32 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         await save(next);
         sync(cfg.enabled);
     }
+    // Keep the list responsive and serialize rapid changes against one disk snapshot.
+    let queued,writing,saveTimer;
+    function rememberLibrary(library){
+        queued=structuredClone(library);
+        clearTimeout(saveTimer);
+        saveTimer=setTimeout(saveLibrary,200);
+    }
+    function saveLibrary(){
+        clearTimeout(saveTimer);
+        if(queued&&!writing)writing=flushLibrary();
+        return writing;
+    }
+    async function flushLibrary(){
+        try{
+            while(queued){
+                const library=queued;
+                queued=null;
+                await persist({...cfg,library});
+            }
+        }catch(error){
+            queued=null;
+            status('목록 설정을 저장하지 못했어요. '+error.message,true);
+            return false;
+        }finally{writing=null;}
+        return true;
+    }
     let busy=false, saving=false;
     let hasChanges;
     function warnUnload(event){
@@ -57,7 +83,10 @@ export async function openNotebook({ui,context,selection,sync,files}) {
             if(btn)btn.disabled=true;
             form.inert=true;
             dialog.setAttribute('aria-busy','true');
-            try {await fn(ev);}
+            try {
+                if((queued||writing)&&!(await saveLibrary()))return;
+                await fn(ev);
+            }
             catch(e){if(dialog.open)status(e.message||'작업 중 문제가 생겼어요.',true);}
             finally {
                 busy=saving=false;
@@ -78,7 +107,7 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         <div class="row"><button id="library" class="plain ${highlight==='library'?'on':''}">단어장</button><button class="plain ${highlight==='settings'?'on':''}" id="settings">설정</button>
         <button id="close" class="plain" aria-label="닫기">×</button></div></header>
         <main>${html}</main><div class="status" role="status"></div>`;
-        $('#close').onclick=()=>{if(!saving&&canLeave())dialog.close();};
+        $('#close').onclick=closeDialog;
         $('#library').onclick=guard(()=>{if(canLeave())return library();});
         if(highlight!=='settings')$('#settings').onclick=guard(()=>settings(afterSettings));
         dialog.scrollTop=0;
@@ -95,8 +124,13 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         const mod=await import('./analysis/lookup.js');
         if(dialog.open)mod.lookup(a);
     }
-    const a={$,all,show,status,guard,db,dialog,context,cfg,persist,demo,library,settings,selection,lookup:openSelection,watchChanges,signal:controller.signal};
-    dialog.oncancel=e=>{if(saving||!canLeave())e.preventDefault();};
+    async function closeDialog(){
+        if(saving||!canLeave())return;
+        if((queued||writing)&&!(await saveLibrary()))return;
+        if(!saving&&dialog.open)dialog.close();
+    }
+    const a={$,all,show,status,guard,db,dialog,context,cfg,persist,rememberLibrary,demo,library,settings,selection,lookup:openSelection,watchChanges,signal:controller.signal};
+    dialog.oncancel=e=>{e.preventDefault();closeDialog();};
     dialog.onclose=()=>{watchChanges();controller.abort();dialog.replaceChildren();dialog.remove();};
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.showModal();

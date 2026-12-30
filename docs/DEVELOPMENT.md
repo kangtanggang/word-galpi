@@ -1,4 +1,4 @@
-# 갈피 1.6.0 개발 안내
+# 갈피 1.7.0 개발 안내
 
 [기능과 화면](SPEC.md) · [데이터 명세](DATA_SCHEMA.md) · [작업 지침](../AGENTS.md)
 
@@ -9,11 +9,11 @@
 | `index.js`, `src/selection.js` | 메뉴와 토글, 원문 선택 감지 및 현재 메시지의 범위 추출 |
 | `src/app.js` | 창 열기와 닫기, 화면 전환, 작업 중복 방지, 설정과 저장소 연결 |
 | `src/preferences.js` | 이전 설정 복사, 설정·프리셋 파일 검증, 변경 감지와 저장 확인 |
-| `src/domain/` | 언어와 기본값(language), 품사 표시와 유형 태그(grammar), 표제어 정규화(text), 범위별 검색과 예문 묶기(search), 태그 범위·호환과 필터(tags), 단어·뜻·예문 검증과 추가(words), 카드 생성과 복습 계산(cards) |
+| `src/domain/` | 언어와 기본값(language), 품사 표시와 유형 태그(grammar), 표제어 정규화(text), 범위별 검색과 예문 묶기(search), 태그 범위·호환(tags), 분류별 태그 조합과 정렬(filters), 단어·뜻·예문 검증과 추가(words), 카드 생성과 복습 계산(cards) |
 | `src/analysis/` | 분석 확인창(lookup), 프로필 목록(profiles), 프롬프트·모델 호출·응답 검사(model), 분석 결과와 선택 저장(results), 항목별 저장 선택과 기존 뜻 처리(save-options), 최근 성공 결과 한 건의 메모리 보관(recent) |
 | `src/prompts/` | 편집 가능한 지침과 개정 번호(defaults), 프리셋 복제와 파일 변환(presets), 설정 탭 편집기(editor) |
 | `src/storage/` | 색인과 묶음의 읽기·쓰기 및 충돌 검사(notebook), 실리태번 파일 API와 압축 처리(server-files) |
-| `src/library/` | 목록과 검색·필터(list), 검색창·강조와 예문 표시(search-view), 상세 열람(detail), 한 단어 편집(edit), 태그 선택과 제거(tag-editor), 뜻별 상세 항목 편집과 삭제 확인(detail-editor), 태그와 카드 일괄 편집(bulk) |
+| `src/library/` | 목록과 검색(list), 언어별 필터와 정렬 제어(filters), 검색창·강조와 예문 표시(search-view), 상세 열람(detail), 한 단어 편집(edit), 태그 선택과 제거(tag-editor), 뜻별 상세 항목 편집과 삭제 확인(detail-editor), 태그와 카드 일괄 편집(bulk) |
 | `src/transfer/` | 백업 변환과 Anki TSV 생성(formats), 파일 선택과 다운로드 화면(screen) |
 | `src/ui/` | 공통 화면 요소와 텍스트 이스케이프(view), 모눈 테마(theme) |
 | `src/settings.js`, `src/review.js` | 언어별 설정 화면, 복습 진행과 자가 평가 |
@@ -97,7 +97,7 @@ npm run test:ui
 
 ## 설치 ZIP과 공개 저장소
 
-`npm run pack:extension`은 커밋된 HEAD에서 실행 파일과 사용법·변경 이력·로드맵을 골라 `dist/word-galpi-1.6.0.zip`을 만듭니다. 작업 중인 변경은 포함하지 않습니다. Git 이력이 없는 소스 ZIP으로는 패키징할 수 없습니다.
+`npm run pack:extension`은 커밋된 HEAD에서 실행 파일과 사용법·변경 이력·로드맵을 골라 `dist/word-galpi-1.7.0.zip`을 만듭니다. 작업 중인 변경은 포함하지 않습니다. Git 이력이 없는 소스 ZIP으로는 패키징할 수 없습니다.
 
 - 개발 기준은 [공개 저장소](https://github.com/kangtanggang/word-galpi)의 `main`입니다. 작업 전 원격과 로컬 차이를 확인하고 기존 변경을 보존합니다. 이슈·커밋·첨부 파일에 실제 채팅, 이메일, 키, 프로필과 사용자 백업을 넣지 않습니다.
 - 커밋은 프로젝트 명의로 기록합니다. 기존 버전 태그는 유지합니다. 브랜치와 태그의 원격 푸시, GitHub Release 게시는 명시적으로 요청받은 범위에서만 진행합니다.

@@ -16,14 +16,6 @@ export function prepareTags(w){
     for(const s of w.senses)s.auto??=[];
 }
 
-export function matchingSenses(w,selected){
-    const required=selected.filter(t=>!w.tags.includes(t));
-    if(!required.length)return w.senses;
-    // An unassigned old tag can find the word, but cannot prove a combination.
-    if(required.length===1&&previousTags(w).includes(required[0]))return w.senses;
-    return w.senses.filter(s=>required.every(t=>autoTags(w,s).includes(t)));
-}
-
 // Filtering an old word down to one result must not reassign its legacy tags.
 export function wordView(w,senses){
     if(senses.length===w.senses.length)return w;

@@ -1,5 +1,4 @@
 export const kinds={front:'플래시카드',back:'역방향',gap:'원문 빈칸'};
-export const allCards=w=>w.senses.flatMap(s=>s.cards);
 
 export function addCards(sense,wanted) {
     let n=0;

@@ -6,21 +6,27 @@ import { esc, options, check, input, marked, extras } from './ui/view.js';
 const grades=['다시','어려움','보통','쉬움'];
 const delay=d=>!d?'10분':d<1?Math.round(d*24)+'시간':Number(d.toFixed(1))+'일';
 
-export function startStudy(a,words){
+export function startStudy(a,words,manageCards){
     const {$,show,all,guard,cfg}=a;
     const cards=[];
     for(const w of words)for(const s of w.senses)for(const c of s.cards){
         cards.push({word:wordKey(w),sense:s.id,type:c.type,ref:c.ref,due:c.due,last:c.last});
     }
-    if(!cards.length) return a.status('복습 카드가 없어요. 단어장에서 선택 → 카드 관리로 만들어 주세요.',true);
+    const header='<div class="bar"><h2>카드 복습</h2><button class="plain" id="cards">카드 관리</button></div>';
+    if(!cards.length){
+        show(header+'<p class="box">선택한 표현에 복습 카드가 없어요. 카드 관리에서 만들어 주세요.</p>');
+        $('#cards').onclick=manageCards;
+        return;
+    }
     const due=cards.filter(c=>c.due<=Date.now()).length;
-    show(`<h2>카드 복습</h2><div class="box">선택 범위 · ${words.length}개 표현<br>오늘 복습 ${due}장 / 전체 ${cards.length}장</div>
+    show(`${header}<div class="box">선택 범위 · ${words.length}개 표현<br>오늘 복습 ${due}장 / 전체 ${cards.length}장</div>
         <label>복습 대상<select id="target">${options({due:'오늘 복습',new:'새 카드',hard:'다시 · 어려움',all:'전체 카드'},due?'due':'all')}</select></label>
         ${Object.entries(kinds).map(([id,name])=>check(id,name+' · '+cards.filter(c=>c.type===id).length,true)).join('')}
         <label>한 번에 공부할 카드 수<input id="amount" type="number" min="1" value="20"></label>
         ${check('typeAnswer','직접 입력',cfg.typing)}
         <p class="hint">평가하면 다음 복습일이 갱신돼요. 평가 전에는 옆으로 밀어 다른 카드를 볼 수 있어요.</p>
         <div class="actions"><button id="start" class="primary">복습 시작</button></div>`);
+    $('#cards').onclick=manageCards;
     $('#start').onclick=guard(()=>{
         const target=$('#target').value;
         const eligible=c=>({due:c.due<=Date.now(),all:true,new:!c.due,hard:c.last===0||c.last===1})[target];

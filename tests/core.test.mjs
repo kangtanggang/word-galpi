@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prefs, detect, fieldsFor } from '../src/domain/language.js';
+import { senseFilter, sortWords, tagCatalog, updateTagViews } from '../src/domain/filters.js';
+import { libraryView, prefs, detect, fieldsFor } from '../src/domain/language.js';
 import { wordKey } from '../src/domain/text.js';
 import { searchIndex, exampleGroups } from '../src/domain/search.js';
 import { highlight } from '../src/library/search-view.js';
-import { autoTags, matchingSenses, previousTags, prepareTags, renameTag, tagsOf, wordView } from '../src/domain/tags.js';
+import { autoTags, previousTags, prepareTags, renameTag, tagsOf, wordView } from '../src/domain/tags.js';
 import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
@@ -575,9 +576,9 @@ test('tag filtering, merging and TSV use one meaning plus common tags',()=>{
     appendRow(w,{...row,exam:['TOEIC']},verb.id,prefs(),['exam']);
     assert.deepEqual(w.auto,[]);
     assert.deepEqual(tagsOf(w),['연습','명사','동사','TOEIC']);
-    assert.deepEqual(matchingSenses(w,['명사','TOEIC']),[]);
-    assert.deepEqual(matchingSenses(w,['연습','명사']),[noun]);
-    assert.deepEqual(matchingSenses(w,['연습','TOEIC']),[verb]);
+    assert.deepEqual(senseFilter({type:['명사'],exam:['TOEIC']})(w),[]);
+    assert.deepEqual(senseFilter({custom:['연습'],type:['명사']})(w),[noun]);
+    assert.deepEqual(senseFilter({custom:['연습'],exam:['TOEIC']})(w),[verb]);
     const lines=tsv([w],['Meaning','Tags']).trim().split('\n').slice(-2);
     assert.ok(lines[0].endsWith('책\t연습 명사'));
     assert.ok(lines[1].endsWith('예약하다\t연습 동사 TOEIC'));
@@ -602,8 +603,8 @@ test('old tags of ambiguous words remain unassigned even after one sense is remo
     for(const s of w.senses)delete s.auto;
     w.auto=['명사','TOEIC'];
     const before=structuredClone(w);
-    assert.deepEqual(matchingSenses(w,['명사']),w.senses);
-    assert.deepEqual(matchingSenses(w,['명사','TOEIC']),[]);
+    assert.deepEqual(senseFilter({type:['명사']})(w),w.senses);
+    assert.deepEqual(senseFilter({type:['명사'],exam:['TOEIC']})(w),[]);
     assert.doesNotMatch(tsv([w],['Tags']),/TOEIC/);
     assert.doesNotMatch(tsv([wordView(w,[w.senses[0]])],['Tags']),/TOEIC/);
     assert.deepEqual(w,before);
@@ -650,4 +651,41 @@ test('5000 words: paged load, partial lookup and update',async()=>{
     await partial.commit([{...words[50],star:true}]);assert.equal(io.writes.length,2);
     const all=await notebook(io).load();assert.equal(all.size,5000);
     console.log('5000 records, lookup 1 directory + 1 page, changed 1 page + directory');
+});
+
+test('filter categories combine within a sense and separate common names',()=>{
+    const a={auto:['동사','B2','TOEIC','직접']},b={auto:['명사','B1','직접2']};
+    const w={tags:['모음','시험','B2'],auto:[],senses:[a,b]};
+    const catalog=tagCatalog([w],[]);
+    assert.deepEqual([...catalog.level.keys()],['B1','B2']);
+    assert.deepEqual([...catalog.exam.keys()],['TOEIC']);
+    assert.equal(catalog.custom.get('시험'),1);
+    assert.deepEqual(senseFilter({level:['B1','B2'],exam:['TOEIC']})(w),[a]);
+    assert.deepEqual(senseFilter({type:['명사'],level:['B2']})(w),[]);
+    assert.deepEqual(senseFilter({type:['명사'],custom:['B2']})(w),[b]);
+    assert.deepEqual(senseFilter({custom:['모음','없음']})(w),[a,b]);
+    assert.deepEqual(senseFilter({custom:['모음','없음']},'all')(w),[]);
+    assert.deepEqual(senseFilter({custom:['모음','직접']},'all')(w),[a]);
+    assert.deepEqual(senseFilter({custom:['직접2','직접']},'all')(w),[]);
+});
+test('dictionary order uses the matched reading with a fallback and preserves dates',()=>{
+    const words=[['ja','山','やま'],['zh','人','rén'],['en','Zoom'],['zh','行','xíng','háng'],['ja','赤','アカ'],['en','alpha'],['en','bee']].map(
+        ([lang,term,...readings],added)=>({term,lang,added,senses:readings.map(reading=>({reading}))}));
+    const list=(order,scope=w=>w.senses)=>sortWords([...words],order,scope).map(w=>w.term);
+    assert.deepEqual(list('dictionary'),['alpha','bee','Zoom','赤','山','人','行']);
+    assert.deepEqual(list('dictionary',w=>w.senses.slice(-1)).slice(-2),['行','人']);
+    assert.deepEqual(list('oldest'),words.map(w=>w.term));
+    assert.deepEqual(list('recent'),list('oldest').reverse());
+});
+test('language views survive reopen without query or arbitrary data',async()=>{
+    const io=mock(),session=await openPreferences(io);
+    const en=libraryView({sort:'oldest',star:true,tagMode:'all',groups:{custom:['연습','어휘']}});
+    const library={lang:'en',views:{en,all:libraryView(),zh:libraryView({groups:{custom:['연습']}})}};
+    await session.save({...session.cfg,library:{...library,query:'secret',views:{...library.views,en:{...en,query:'secret'}}}});
+    const saved=(await openPreferences(io)).cfg.library;
+    assert.deepEqual(saved,library);
+    updateTagViews(saved,'연습','시험');
+    updateTagViews(saved,'어휘','');
+    assert.deepEqual(saved.views.zh.groups.custom,['시험']);
+    assert.deepEqual(saved.views.en.groups.custom,['시험']);
 });

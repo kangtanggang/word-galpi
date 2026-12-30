@@ -1,6 +1,7 @@
 import { kinds, addCards } from '../domain/cards.js';
 import { normalize, key, unique, splitTags } from '../domain/text.js';
 import { tagsOf, renameTag } from '../domain/tags.js';
+import { updateTagViews } from '../domain/filters.js';
 import { options, check, input } from '../ui/view.js';
 
 export function bulk(a,words,names,cards,scope){
@@ -81,7 +82,12 @@ export function manage(a,words,names){
             }
             const custom=(cfg.custom||[]).filter(o=>o.name!==old&&o.name!==name);
             if(name)custom.push({name,pin:$('#pin').checked,color:$('#color').value});
-            await a.persist({...cfg,custom});await a.library();
+            const next={...cfg,custom};
+            if(old&&old!==name&&cfg.library){
+                next.library=structuredClone(cfg.library);
+                updateTagViews(next.library,old,name);
+            }
+            await a.persist(next);await a.library();
         },true);
     }
     $('#apply').onclick=action(false);$('#deleteTag').onclick=action(true);

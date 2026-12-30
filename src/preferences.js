@@ -1,4 +1,4 @@
-import { prefs, languages } from './domain/language.js';
+import { prefs, languages, libraryView } from './domain/language.js';
 import { kinds } from './domain/cards.js';
 import { settingsFile, promptsFile, settingsData } from './storage/server-files.js';
 import { validateBook } from './prompts/presets.js';
@@ -25,6 +25,14 @@ function settings(input){
         const {level,analyze,save,exams,prompt}=cfg.langs[lang];
         if(typeof level!=='string'||typeof prompt!=='string'||![analyze,save,exams].every(list))invalid();
         data.langs[lang]={level,analyze,save,exams,prompt};
+    }
+    if(cfg.library!==undefined){
+        const {lang,views}=cfg.library||{};
+        if(!['',...Object.keys(languages)].includes(lang)||!views||typeof views!=='object')invalid();
+        data.library={lang,views:{}};
+        for(const id of ['all',...Object.keys(languages)]){
+            if(views[id])data.library.views[id]=libraryView(views[id]);
+        }
     }
     if(cfg.custom!==undefined){
         if(!Array.isArray(cfg.custom))invalid();

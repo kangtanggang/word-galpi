@@ -126,6 +126,21 @@ details>summary{font-weight:600;color:var(--ink)}
 .tagrow button{padding:6px 10px;min-height:35px;font-size:13px}
 button.tag{border:1px solid var(--line);margin:0}
 .tag.picked{background:var(--action);color:white}
+.tagEditor{margin-top:10px}
+.tagEditor .label{color:var(--muted)}
+.tagLine,.tagChoices{display:flex;align-items:center;flex-wrap:wrap;gap:7px 5px;padding:4px 0}
+.tagLine button,.tagChoices button{position:relative;max-width:100%;min-height:26px;gap:5px;border-radius:4px;padding:3px 7px;font-size:12px;font-weight:500;line-height:1.4;color:var(--ink);border:1px solid var(--line)}
+.tagLine button::after,.tagChoices button::after{content:"";position:absolute;inset:-3px 0}
+.tagLine .tagRemove{background:var(--wash);border-color:transparent}
+.tagRemove span:first-child{min-width:0}
+.tagRemove span:last-child{font:13px/1 Arial,sans-serif;color:var(--muted)}
+.tagLine .tagAdd{border-style:dashed;color:var(--muted)}
+.tagMenu{margin:4px 0;padding:7px 9px;border:1px solid var(--line);border-radius:5px}
+.tagChoices{max-height:20dvh;overflow:auto}
+.tagChoices:empty{display:none}
+.tagMenu form{margin:0}
+.tagMenu input{min-width:0}
+.tagMenu .plain{flex:none;font-size:13px}
 .prefrow,.rating{display:grid;align-items:center;justify-items:center;gap:5px}
 .prefrow{grid-template-columns:1fr 52px 52px;min-height:39px;font-size:14px;border-bottom:1px solid var(--line)}
 .prefrow>:first-child{justify-self:start}

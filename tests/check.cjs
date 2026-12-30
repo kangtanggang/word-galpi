@@ -152,7 +152,25 @@ try{
     await shot('detail');
     await click('#editWord');
     await shot('edit-word');
-    assert.match(await loc('#tags').inputValue(),/시험/);
+    const removeTag=(id,name)=>loc(id).getByRole('button',{name:name+' 태그 떼기',exact:true});
+    const pickTag=async(id,name)=>{
+        await click(id+' .tagAdd');
+        await loc(id+' .tagChoices').getByRole('button',{name,exact:true}).click();
+    };
+    const makeTag=async(id,name)=>{
+        await click(id+' .tagAdd');
+        await loc(id+' input').fill(name);
+        await click(id+' button[type=submit]');
+    };
+    const examTag=removeTag('#tags','시험');
+    const bounds=await examTag.boundingBox();
+    assert.ok(bounds.height<=28);
+    if(mobile)await examTag.tap();else await examTag.click();
+    assert.equal(await examTag.count(),0);
+    await pickTag('#tags','시험');
+    assert.equal(await examTag.count(),1);
+    await makeTag('#tags','시험, 시험');
+    assert.equal(await examTag.count(),1);
     assert.equal(await loc('#lang').inputValue(),'en');
     await loc('#ex0-0sentence').fill('They lingered outside.');
     await click('#save');await click('#recent');
@@ -297,11 +315,11 @@ try{
     await shot('languages');
     await click('#manual');await loc('#lang').selectOption('zh');
     await loc('#term').fill('行');await loc('#meaning0').fill('가다');
-    await loc('#tags').fill('필수');await click('#fav');
-    await loc('#pos0').fill('동사');await loc('#autoTags0').fill('동사, 행동묘사');
+    await makeTag('#tags','필수');await click('#fav');
+    await loc('#pos0').fill('동사');await pickTag('#autoTags0','동사');await pickTag('#autoTags0','행동묘사');
     await click('.sense details:last-child summary');await loc('#reading0').fill('xíng');
     await click('#addSense');await loc('#meaning1').fill('줄');
-    await loc('#pos1').fill('명사');await loc('#autoTags1').fill('명사');
+    await loc('#pos1').fill('명사');await pickTag('#autoTags1','명사');
     await loc('.sense').nth(1).locator('details:last-child summary').click();
     await loc('#reading1').fill('háng');await click('#save');
     const polyphone=loc('.item').filter({hasText:'行'});
@@ -317,6 +335,14 @@ try{
     await shot('sense-tags');
     await click('#editWord');
     await shot('edit-senses');
+    await click('#tags .tagAdd');
+    await shot('edit-tag-menu');
+    await loc('#tags .tagChoices').getByRole('button',{name:'시험',exact:true}).click();
+    await removeTag('#autoTags0','행동묘사').click();
+    assert.equal(await removeTag('#autoTags1','명사').count(),1);
+    await makeTag('#tags','<test>, '+'가'.repeat(40));
+    assert.equal(await loc('#tags test').count(),0);
+    assert.ok(await loc('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
     await loc('.sense').first().getByText('상세 정보 편집',{exact:true}).click();
     await loc('#reading0').evaluate(el=>el.closest('details').scrollIntoView({block:'start'}));
     await shot('edit-sense-details');

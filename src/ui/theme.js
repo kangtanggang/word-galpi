@@ -167,6 +167,16 @@ button.tag{border:1px solid var(--line);margin:0}
 .wordrow .item,.wordTitle>*{min-width:0}
 .list{overscroll-behavior:contain}
 .sense{margin-top:16px;border-top:1px solid var(--rule);padding-top:8px}
+.detailField{position:relative}
+.detailField label{padding-top:4px}
+.detailField input,.detailField textarea{scroll-margin:48px 0 80px}
+.detailField textarea{field-sizing:content;min-height:3.75em;max-height:10em}
+.detailField .removeDetail{position:absolute;top:-4px;right:0;min-height:32px;width:32px;font:18px/1 Arial,sans-serif;padding:0;color:var(--muted)}
+.addDetail{margin-top:6px}
+.addDetail summary{list-style:none;display:inline-block;padding:8px 7px}
+.addDetail summary::-webkit-details-marker{display:none}
+.detailChoices{display:flex;flex-wrap:wrap;gap:6px;padding:3px 0 8px}
+.detailChoices button{min-height:32px;padding:5px 9px;font-size:13px;font-weight:500;border-color:var(--line)}
 #before{margin-top:14px}
 .flash{touch-action:pan-y}
 .flash .short{font-size:22px;line-height:1.5}

@@ -39,3 +39,33 @@ export function studyPlan(words,types){
     }
     return {groups,total,enabled:groups.fresh.length+scheduled.length,release,queue};
 }
+
+// Keep this session's short steps separate from the rest of the notebook.
+// Only advance after the current answer has been saved.
+export function studySession(jobs){
+    const active=jobs.slice(),waiting=[];
+    let current=0;
+    function release(now){
+        if(waiting.length&&(!active.length||waiting[0].due<=now)){
+            active.splice(current,0,waiting.shift().job);
+        }
+    }
+    function move(delta,now=Date.now()){
+        current=(current+delta+active.length)%active.length;
+        release(now);
+    }
+    function rated(card,now=Date.now()){
+        const [job]=active.splice(current,1);
+        if(!card.interval){
+            const index=waiting.findIndex(item=>item.due>card.due);
+            waiting.splice(index<0?waiting.length:index,0,{job,due:card.due});
+        }
+        if(current===active.length)current=0;
+        release(now);
+    }
+    return {
+        get job(){return active[current];},
+        get done(){return jobs.length-active.length-waiting.length;},
+        move,rated
+    };
+}

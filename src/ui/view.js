@@ -17,9 +17,9 @@ export function marked(sentence,form){
     }
     return out+esc(sentence.slice(pos));
 }
-export function extras(lang,data,action=()=>''){
+export function extras(lang,data,action=()=>'',keys=detailKeys(lang)){
     const fields=fieldsFor(lang);
-    return detailKeys(lang).map(id=>{
+    return keys.map(id=>{
         const value=detailValue(lang,data,id);
         return value?`<div class="fact"><div class="bar"><b>${fields[id]}</b>${action(id)}</div>${esc(value)}</div>`:'';
     }).join('');

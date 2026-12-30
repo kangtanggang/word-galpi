@@ -209,15 +209,19 @@ try{
     assert.equal(await loc('#start').innerText(),'복습 시작 (2장)');
     await page.clock.install();
     await click('#start');
-    for(const id of ['#grade0','#grade1']){
-        await loc('#typed').waitFor();await click('#reveal');await click(id);
+    for(const id of ['#grade0','#grade2']){
+        await loc('#typed').waitFor();await click('#reveal');
+        assert.deepEqual(await loc('.rating small').allTextContents(),['1분','6분','10분','4일']);
+        await click(id);
     }
-    await click('#done');await click('#review');
+    await loc('#typed').waitFor();
+    assert.equal(await loc('progress').getAttribute('value'),'0');
+    await click('#close');await click('.galpi-open');await click('#review');
     const studyCounts=()=>loc('.studyTargets b').allTextContents();
     assert.deepEqual(await studyCounts(),['4','0','0']);
-    await page.clock.fastForward(600100);
+    await page.clock.fastForward(60100);
     assert.deepEqual(await studyCounts(),['4','0','1']);
-    await page.clock.fastForward(12*3600000);
+    await page.clock.fastForward(540100);
     assert.deepEqual(await studyCounts(),['4','1','1']);
     await click('#settings');await click('#studyOpts summary');
     await loc('#studyLimit').fill('20');await click('#apply');await click('#review');
@@ -259,15 +263,32 @@ try{
            await revealHint();
        }
        if(first){await revealHint();assert.ok(await masked());}
+       assert.ok(await loc('#studyReading').isHidden());
        await click('#reveal');
        assert.equal(await toggle.count(),0);
        assert.equal(await clue.evaluate(el=>getComputedStyle(el).filter),'none');
        assert.ok(await loc('#answer').isVisible());
+       assert.ok(await loc('#studyReading').isVisible());
+       assert.match(await loc('#answer > .fact').innerText(),/뉘앙스·용법/);
+       if(await loc('#answer details').count()){
+           assert.ok(await loc('#answer details .fact').first().isHidden());
+           await click('#answer summary');
+           assert.match(await loc('#answer details').innerText(),/함께 쓰이는 표현/);
+           await click('#answer summary');
+       }
+       if(kind==='front')await shot('answer-'+await loc('.flash h1').innerText(),loc('dialog'));
        assert.match(await loc('.flash').innerText(),/window/);
        if(kind==='gap'&&first)await shot('review');
        await click('#grade2');
     }
     assert.deepEqual([...seenTypes].sort(),['back','front','gap']);
+    for(let i=1;i<6;i++){
+        await loc('#typed').waitFor();
+        assert.equal(await loc('progress').getAttribute('value'),String(i));
+        await click('#reveal');
+        assert.equal(await loc('#grade2 small').innerText(),'1일');
+        await click('#grade2');
+    }
     await click('#done');await click('#review');assert.deepEqual(await studyCounts(),['0','0','0']);
     assert.equal(await loc('#start').isDisabled(),true);
     await click('#settings');await click('#studyOpts summary');
@@ -757,6 +778,7 @@ try{
     await searchFor('달리다','1개 표현');await click('#review');await click('#start');
     await loc('#reveal').waitFor();assert.equal(await toggle.count(),0);
     await click('#reveal');assert.match(await loc('#answer').innerText(),/달리다/);
+    assert.equal(await loc('#answer details').count(),0);
     await click('#settings');
     assert.equal(await loc('#ask-exam').isChecked(),true);
     assert.equal(await loc('#ask-relations').isChecked(),true);

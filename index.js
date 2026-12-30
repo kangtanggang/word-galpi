@@ -60,24 +60,44 @@ async function changeToggle(e){
 }
 const startup=loadToggle();
 function mount() {
-    for (const id of ['extensionsMenu','extensions_settings2']) {
-        const parent = document.getElementById(id);
-        if (!parent || parent.querySelector('.galpi-open')) continue;
-        const btn = document.createElement('div');
-        btn.className='galpi-open '+(id==='extensionsMenu'?'list-group-item flex-container flexGap5 interactable':'menu_button menu_button_icon');
+    const menu=document.getElementById('extensionsMenu');
+    if(menu&&!menu.querySelector('.galpi-open')){
+        const btn=document.createElement('div');
+        btn.className='galpi-open list-group-item flex-container flexGap5 interactable';
         btn.tabIndex=0;
         btn.role='button';
         btn.innerHTML='<i class="fa-solid fa-book-open"></i><span>갈피 단어장</span>';
         btn.onclick=()=>launch();
         btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();btn.click();}};
-        parent.append(btn);
-        if(id==='extensions_settings2'){
-            const label=document.createElement('label');
-            label.className='checkbox_label';
-            label.innerHTML='<input type="checkbox" id="galpi-toggle"> 갈피 · 채팅에서 선택 버튼 표시';
-            label.onchange=changeToggle;
-            parent.append(label);
+        menu.append(btn);
+    }
+
+    // SillyTavern handles the drawer toggle and applies the active host theme.
+    const column=document.getElementById('extensions_settings')??document.getElementById('extensions_settings2');
+    if(column){
+        let panel=document.getElementById('galpi-settings');
+        if(!panel){
+            panel=document.createElement('div');
+            panel.id='galpi-settings';
+            panel.className='extension_settings';
+            panel.innerHTML=`<div class="inline-drawer">
+                <div class="inline-drawer-toggle inline-drawer-header">
+                    <b>갈피 단어장</b>
+                    <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+                </div>
+                <div class="inline-drawer-content">
+                    <button type="button" class="galpi-open menu_button menu_button_icon">
+                        <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>단어장 열기</span>
+                    </button>
+                    <label class="checkbox_label">
+                        <input type="checkbox" id="galpi-toggle"><span>채팅에서 선택 버튼 표시</span>
+                    </label>
+                </div>
+            </div>`;
+            panel.querySelector('.galpi-open').onclick=()=>launch();
+            panel.querySelector('#galpi-toggle').onchange=changeToggle;
         }
+        if(panel.parentElement!==column)column.append(panel);
     }
     sync(enabled);
 }

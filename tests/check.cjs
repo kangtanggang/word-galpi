@@ -937,12 +937,19 @@ try{
     }
     if(path!=='/')return route.abort();
     return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><div id="extensionsMenu"></div>
-    <div id="extensions_settings2"></div><div id="chat"><div class="mes" mesid="0"><div class="mes_text"><p>Keep this private.</p><p>Stay here. <em>Give</em> up now.</p></div></div></div>
+    <style>.inline-drawer-content{display:none}.inline-drawer.open .inline-drawer-content{display:block}
+    .columns{display:flex}.columns>div{flex:1}@media(max-width:600px){.columns{display:block}}</style>
+    <div class="columns"><div id="extensions_settings"></div><div id="extensions_settings2"></div></div><div id="chat"><div class="mes" mesid="0"><div class="mes_text"><p>Keep this private.</p><p>Stay here. <em>Give</em> up now.</p></div></div></div>
     <script>
+    document.addEventListener('click',e=>{
+        e.target.closest('.inline-drawer-toggle')?.closest('.inline-drawer').classList.toggle('open');
+    });
     window.requests=[];
     window.ctx={chat:[{name:'Test'}],extensionSettings:{connectionManager:{selectedProfile:'chat',profiles:[{id:'chat',name:'Chat'},{id:'lang',name:'Language'}]}},saveSettingsDebounced(){window.saved=true},getRequestHeaders(){return {'Content-Type':'application/json'}},
     ConnectionManagerRequestService:{sendRequest:async (id,messages)=>{window.requests.push({id,messages});return {content:window.requests.length===1?'invalid':JSON.stringify({items:[{primary:true,term:'give up',form:'Give up',pos:'구동사',meaning:'포기하다',sentence:'Give up now.',nuance:'오래'.repeat(900)}]})}}}};
     ctx.extensionSettings.galpi2={enabled:true,profile:'lang',langs:{en:{level:'B2'}},prompts:{active:0,items:[{name:'테스트',edits:{en:{text:'가'.repeat(3000),revision:1}}}]}};
+    ctx.eventTypes={APP_READY:'ready'};
+    ctx.eventSource={on:(event,handler)=>window.addEventListener(event,handler)};
     window.SillyTavern={getContext:()=>window.ctx};
     </script><script type="module" src="${prefix+manifest.js}"></script>`});
  });
@@ -1118,6 +1125,23 @@ try{
  await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.includes('Galpi Literata')&&f.status==='loaded'));
  assert.deepEqual(assets.filter(path=>path.startsWith('fonts/')),['fonts/literata.woff2']);
  await click('#apply');await page.locator('#matches').waitFor();await click('#close');
+ const drawer='#extensions_settings #galpi-settings .inline-drawer';
+ const header=drawer+' > .inline-drawer-toggle.inline-drawer-header';
+ const openBook=drawer+' > .inline-drawer-content .galpi-open';
+ await page.setViewportSize({width:1120,height:850});
+ await page.evaluate(()=>window.dispatchEvent(new Event('ready')));
+ assert.equal(await page.locator('#galpi-toggle').count(),1);
+ assert.equal(await page.locator('#extensionsMenu .galpi-open').count(),1);
+ assert.equal(await page.locator('#extensions_settings2 .galpi-open').count(),0);
+ assert.equal(await page.locator(header+' b').innerText(),'갈피 단어장');
+ assert.ok((await page.locator(header).boundingBox()).x<(await page.locator('#extensions_settings2').boundingBox()).x);
+ assert.ok(!await page.locator(openBook).isVisible());
+ assert.ok(!await page.locator('#galpi-toggle').isVisible());
+ await click(header+' b');
+ await click(openBook);await page.locator('#matches').waitFor();await click('#close');
+ await click(header+' b');
+ await page.setViewportSize({width:390,height:800});
+ await click(header+' b');
  await click('#galpi-toggle');
  await page.waitForFunction(()=>!document.querySelector('#galpi-toggle').disabled);
  assert.equal(JSON.parse(files.get(generalPath)).settings.fonts.en,'literata');
@@ -1125,6 +1149,14 @@ try{
  assert.equal(JSON.parse(files.get(generalPath)).settings.profile,'missing-on-this-device');
  assert.equal(await page.evaluate(()=>window.saved),undefined);
  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(ctx.extensionSettings)),/give up/);
+ await page.evaluate(()=>{
+    document.querySelector('#extensions_settings').remove();
+    window.dispatchEvent(new Event('ready'));
+ });
+ assert.equal(await page.locator('#extensions_settings2 #galpi-toggle').isChecked(),true);
+ await click('#extensions_settings2 .inline-drawer-header b');
+ await click('#extensions_settings2 .galpi-open');
+ await page.locator('#matches').waitFor();await click('#close');
  assert.deepEqual(errors,[]);
  console.log('Mock ST passed: independent JSON preferences, migration, reload and toggles, no host writes, no idle notebook reads, gzip vocabulary roundtrip');
 }finally{await browser.close()}

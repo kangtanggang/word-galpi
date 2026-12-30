@@ -5,7 +5,7 @@ import { libraryView, prefs, detect, fieldsFor } from '../src/domain/language.js
 import { wordKey } from '../src/domain/text.js';
 import { searchIndex, exampleGroups } from '../src/domain/search.js';
 import { highlight } from '../src/library/search-view.js';
-import { autoTags, previousTags, prepareTags, renameTag, tagsOf, wordView } from '../src/domain/tags.js';
+import { autoTags, previousTags, prepareTags, commonTagCounts, renameCommonTag, tagsOf, wordView } from '../src/domain/tags.js';
 import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
@@ -582,9 +582,9 @@ test('tag filtering, merging and TSV use one meaning plus common tags',()=>{
     const lines=tsv([w],['Meaning','Tags']).trim().split('\n').slice(-2);
     assert.ok(lines[0].endsWith('책\t연습 명사'));
     assert.ok(lines[1].endsWith('예약하다\t연습 동사 TOEIC'));
-    renameTag(w,'TOEIC','시험');renameTag(w,'연습','공통');
-    assert.deepEqual(verb.auto,['동사','시험']);assert.deepEqual(w.tags,['공통']);
-    renameTag(w,'동사','');assert.deepEqual(verb.auto,['시험']);
+    renameCommonTag(w,'TOEIC','시험');renameCommonTag(w,'연습','공통');
+    assert.deepEqual(verb.auto,['동사','TOEIC']);assert.deepEqual(w.tags,['공통']);
+    renameCommonTag(w,'동사','');assert.deepEqual(verb.auto,['동사','TOEIC']);
     assert.deepEqual(restore(JSON.parse(JSON.stringify({format:'galpi-v2',words:[w]})),[]).fresh,[w]);
     verb.auto=[false];assert.throws(()=>validateWord(w));
 });
@@ -688,4 +688,31 @@ test('language views survive reopen without query or arbitrary data',async()=>{
     updateTagViews(saved,'어휘','');
     assert.deepEqual(saved.views.zh.groups.custom,['시험']);
     assert.deepEqual(saved.views.en.groups.custom,['시험']);
+});
+
+test('common tag counts and changes exclude automatic tags and count each word once',()=>{
+    const w={tags:['B2','공통','공통'],auto:['B2'],senses:[{auto:['B2','명사']},{auto:['동사']}]};
+    const other={tags:['공통'],auto:[],senses:[{auto:['B2']}]};
+    assert.deepEqual([...commonTagCounts([w,other])],[['B2',1],['공통',2]]);
+    const catalog=tagCatalog([w,other],[{name:'B2',pin:true}]);
+    assert.equal(catalog.level.get('B2'),2);
+    assert.equal(catalog.custom.get('B2'),1);
+    const library={views:{en:libraryView({groups:{level:['B2'],custom:['B2','공통']}})}};
+    renameCommonTag(w,'B2','공통');
+    updateTagViews(library,'B2','공통');
+    assert.deepEqual(w.tags,['공통']);
+    assert.deepEqual(library.views.en.groups.custom,['공통']);
+    assert.deepEqual(library.views.en.groups.level,['B2']);
+    renameCommonTag(w,'공통','');
+    assert.deepEqual(w.tags,[]);
+    assert.deepEqual(w.auto,['B2']);
+    assert.deepEqual(w.senses[0].auto,['B2','명사']);
+});
+test('tags created without color remain readable by older clients',async()=>{
+    const io=mock(),session=await openPreferences(io);
+    await session.save({...session.cfg,custom:[{name:'공통',pin:true}]});
+    assert.match(io.data.get(settingsFile).settings.custom[0].color,/^#[0-9a-f]{6}$/i);
+    const reopened=await openPreferences(io);
+    assert.equal(reopened.cfg.custom[0].name,'공통');
+    assert.equal(reopened.cfg.custom[0].pin,true);
 });

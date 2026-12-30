@@ -21,7 +21,7 @@ export function tagCatalog(words,custom){
     const catalog={};
     for(const [id,map] of Object.entries(counts)){
         const names=id==='custom'?[...map.keys()]:groups[id].filter(name=>map.has(name));
-        names.sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)));
+        if(id==='custom')names.sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)));
         catalog[id]=new Map(names.map(name=>[name,map.get(name)]));
     }
     return catalog;
@@ -70,12 +70,9 @@ export function sortWords(words,order,scope){
 }
 
 export function updateTagViews(library,old,name){
-    for(const view of Object.values(library.views)){
-        for(const [id,names] of Object.entries(view.groups)){
-            if(!names.includes(old))continue;
-            view.groups[id]=names.filter(t=>t!==old);
-            const to=id==='custom'?'custom':groupOf(name);
-            if(name&&!view.groups[to].includes(name))view.groups[to].push(name);
-        }
+    for(const {groups} of Object.values(library.views)){
+        if(!groups.custom.includes(old))continue;
+        groups.custom=groups.custom.filter(t=>t!==old);
+        if(name&&!groups.custom.includes(name))groups.custom.push(name);
     }
 }

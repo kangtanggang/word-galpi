@@ -1,6 +1,6 @@
 import { kinds, addCards } from '../domain/cards.js';
 import { normalize, key, unique, splitTags } from '../domain/text.js';
-import { tagsOf, renameTag } from '../domain/tags.js';
+import { commonTagCounts, renameCommonTag } from '../domain/tags.js';
 import { updateTagViews } from '../domain/filters.js';
 import { options, check, input } from '../ui/view.js';
 
@@ -14,8 +14,7 @@ export function bulk(a,words,names,cards,scope){
         ${cards?'':input('newTag','새 태그 · 쉼표로 구분')}<div class="actions">
         ${cards?'<button id="removeCards" class="danger">카드만 삭제</button>':''}<button class="primary" id="apply">${cards?'카드 생성':'적용'}</button></div>`);
     const changes=new Map();
-    const counts=new Map();
-    for(const w of words)for(const tag of w.tags)counts.set(tag,(counts.get(tag)||0)+1);
+    const counts=cards?null:commonTagCounts(words);
     items.forEach((n,i)=>{
         const el=$('#t'+i);
         if(cards){el.checked=a.cfg.types.includes(Object.keys(kinds)[i]);return;}
@@ -56,17 +55,22 @@ export function bulk(a,words,names,cards,scope){
     if(cards)$('#removeCards').onclick=action(true);
 }
 
-export function manage(a,words,names){
+export function manage(a,words){
     const {$,cfg,show,guard}=a;
-    show(`<h2>태그 관리</h2><label>태그 선택<select id="which"><option value="">새 태그</option>${options(names,-1)}</select></label>
-        ${input('tagName','이름')}<label>필터 표시색<input type="color" id="color" value="#586c98"></label>
+    const counts=commonTagCounts(words);
+    const saved=new Map((cfg.custom||[]).map(t=>[t.name,t]));
+    const names=unique([...saved.keys(),...counts.keys()]);
+    names.sort((a,b)=>Number(!!saved.get(b)?.pin)-Number(!!saved.get(a)?.pin)||a.localeCompare(b,'ko'));
+    const labels=names.map(name=>name+' ('+(counts.get(name)||0)+')');
+    show(`<h2>태그 관리</h2><label>태그 선택<select id="which"><option value="">새 태그</option>${options(labels,-1)}</select></label>
+        ${input('tagName','이름')}
         ${check('pin','필터 상단에 고정')}
-        <p class="hint">이름 변경과 삭제는 이 태그를 쓰는 모든 표현에 적용돼요. 단어는 삭제되지 않아요.</p>
+        <p class="hint">사용자 지정 태그만 관리해요. 괄호 안은 모든 언어에서 이 태그를 쓰는 표현 수예요.</p>
         <div class="actions"><button id="deleteTag" class="danger">삭제</button><button class="primary" id="apply">저장</button></div>`);
     const current=()=>names[$('#which').value]||'';
     $('#which').onchange=()=>{
-        const tag=cfg.custom?.find(o=>o.name===current());
-        $('#tagName').value=current();$('#pin').checked=!!tag?.pin;$('#color').value=tag?.color||'#586c98';
+        const tag=saved.get(current());
+        $('#tagName').value=current();$('#pin').checked=!!tag?.pin;
         $('#deleteTag').hidden=!current();
     };
     $('#which').onchange();
@@ -74,14 +78,19 @@ export function manage(a,words,names){
         return guard(async()=>{
             const old=current(),name=del?'':normalize($('#tagName').value);
             if(!del&&(!name||name.length>40||/[,，#]/.test(name)))throw Error('쉼표나 # 없이 1~40자로 입력하세요.');
-            if(del&&!confirm('이 태그를 삭제할까요?'))return;
+            if(!old&&names.includes(name))throw Error('이미 있는 태그예요. 태그 선택에서 골라 주세요.');
             if(old&&old!==name){
-                const changed=structuredClone(words.filter(w=>tagsOf(w).includes(old)));
-                for(const w of changed)renameTag(w,old,name);
-                await a.db.commit(changed);
+                const count=counts.get(old)||0;
+                const prompt=del?'“'+old+'” 태그를 삭제할까요? 표현은 남아요.'
+                    :names.includes(name)?'“'+old+'” 태그를 기존 “'+name+'” 태그와 합칠까요?'
+                    :'“'+old+'” 태그 이름을 “'+name+'”으로 바꿀까요?';
+                if(!confirm(prompt+'\n모든 언어의 표현 '+count+'개에 적용돼요.'))return;
+                const changed=structuredClone(words.filter(w=>w.tags.includes(old)));
+                for(const w of changed)renameCommonTag(w,old,name);
+                if(changed.length)await a.db.commit(changed);
             }
             const custom=(cfg.custom||[]).filter(o=>o.name!==old&&o.name!==name);
-            if(name)custom.push({name,pin:$('#pin').checked,color:$('#color').value});
+            if(name)custom.push({...(saved.get(name)||saved.get(old)),name,pin:$('#pin').checked});
             const next={...cfg,custom};
             if(old&&old!==name&&cfg.library){
                 next.library=structuredClone(cfg.library);

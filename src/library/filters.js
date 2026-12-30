@@ -63,11 +63,10 @@ export function bindFilters(a,state,words,render){
                 <div class="tagChoices"></div>`;
             const row=group.lastElementChild;
             for(const [name,count] of tags){
-                const info=custom.get(name);
+                const pinned=id==='custom'&&custom.get(name)?.pin;
                 const button=document.createElement('button');
                 button.className='tag';
-                button.textContent=(info?.pin?'★ ':'')+name+' · '+count;
-                if(info)button.style.borderLeft='3px solid '+info.color;
+                button.textContent=(pinned?'★ ':'')+name+' · '+count;
                 button.onclick=()=>toggle(id,name);
                 buttons.push({button,id,name});
                 row.append(button);

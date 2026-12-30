@@ -22,9 +22,14 @@ export function wordView(w,senses){
     return {...w,senses:senses.map(s=>s.auto?s:{...s,auto:[]})};
 }
 
-export function renameTag(w,old,name){
-    const replace=items=>unique(items.map(t=>t===old?name:t));
-    w.tags=replace(w.tags);
-    w.auto=replace(w.auto);
-    for(const s of w.senses)if(s.auto)s.auto=replace(s.auto);
+export function commonTagCounts(words){
+    const counts=new Map();
+    for(const w of words){
+        for(const name of new Set(w.tags))counts.set(name,(counts.get(name)||0)+1);
+    }
+    return counts;
+}
+
+export function renameCommonTag(w,old,name){
+    w.tags=unique(w.tags.map(t=>t===old?name:t));
 }

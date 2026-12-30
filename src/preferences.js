@@ -36,7 +36,8 @@ function settings(input){
     }
     if(cfg.custom!==undefined){
         if(!Array.isArray(cfg.custom))invalid();
-        data.custom=cfg.custom.map(({name,pin,color})=>{
+        // Older Galpi clients reject the whole settings file if a tag has no color.
+        data.custom=cfg.custom.map(({name,pin,color='#586c98'})=>{
             if(typeof name!=='string'||typeof pin!=='boolean'||!/^#[0-9a-f]{6}$/i.test(color))invalid();
             return {name,pin,color};
         });

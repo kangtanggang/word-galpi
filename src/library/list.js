@@ -3,7 +3,7 @@ import { recentAnalysis } from '../analysis/recent.js';
 import { filterBar, bindFilters } from './filters.js';
 import { searchIndex, exampleGroups } from '../domain/search.js';
 import { unique } from '../domain/text.js';
-import { tagsOf, wordView } from '../domain/tags.js';
+import { wordView } from '../domain/tags.js';
 import { esc, check } from '../ui/view.js';
 import { searchBar, searchHints, highlight, showExamples } from './search-view.js';
 
@@ -140,8 +140,7 @@ export async function showLibrary(a) {
     });
     $('#manage').onclick=guard(async()=>{
         const { manage }=await import('./bulk.js');
-        const names=unique([...custom.filter(t=>t.pin).map(t=>t.name),...words.flatMap(tagsOf),...custom.map(t=>t.name)]);
-        if(a.dialog.open)manage(a,words,names);
+        if(a.dialog.open)manage(a,words);
     });
     for(const id of ['files','export','migrate']){
         if($('#'+id))$('#'+id).onclick=guard(async()=>{

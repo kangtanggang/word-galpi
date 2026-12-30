@@ -16,7 +16,7 @@ export function learningInfo(row,item,index){
         if(!optional.includes(id))return id==='usage'||id==='exam'?values:'';
         return `<div class="bar"><span><small>${fields[id]}</small> ${values}</span>${action(id)}</div>`;
     }).join('');
-    return exampleHTML(row,action)+extras(row.lang,row,action)+badges
+    return exampleHTML(row.lang,row,action)+extras(row.lang,row,action)+badges
         +(row.level||row.exam?.length?'<p class="hint">난이도와 시험 관련성은 AI 추정이에요.</p>':'')
         +(choices?'<details><summary>저장 항목 변경</summary>'+choices+'</details>':'');
 }

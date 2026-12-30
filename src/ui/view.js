@@ -24,8 +24,8 @@ export function extras(lang,data,action=()=>''){
         return value?`<div class="fact"><div class="bar"><b>${fields[id]}</b>${action(id)}</div>${esc(value)}</div>`:'';
     }).join('');
 }
-export function exampleHTML(ex,action=()=>''){
-    return `<div class="excerpt"><div class="example">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${action('translation')}${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">${action('literal')}직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
+export function exampleHTML(lang,ex,action=()=>''){
+    return `<div class="excerpt"><div class="example" lang="${esc(lang)}">${marked(ex.sentence,ex.form)}</div>${ex.translation?`<p>${action('translation')}${esc(ex.translation)}</p>`:''}${ex.literal?`<p class="hint">${action('literal')}직역 · ${esc(ex.literal)}</p>`:''}${ex.source?`<small>${esc(ex.source)}</small>`:''}</div>`;
 }
 export function tagPicker(a,selected=new Set()){
     const area=a.$('#userTags');

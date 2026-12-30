@@ -29,10 +29,10 @@ export function highlight(value,query){
 export function showExamples(list,rows,query,multi,picked,openWord,count){
     const targets=[];
     list.innerHTML=rows.map(row=>`<div class="sentenceHit">
-        <p class="example">${highlight(row.sentence,query)}</p>
+        <p class="example" lang="${esc(row.links[0].word.lang)}">${highlight(row.sentence,query)}</p>
         <div class="sentenceLinks">${row.links.map(link=>{
             targets.push(link);
-            return `<button type="button" class="tag">${esc(link.word.term)}</button>`;
+            return `<button type="button" class="tag" lang="${esc(link.word.lang)}">${esc(link.word.term)}</button>`;
         }).join('')}</div></div>`).join('');
     const buttons=list.querySelectorAll('.sentenceLinks button');
     function sync(){

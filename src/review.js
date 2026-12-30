@@ -59,7 +59,7 @@ export function startStudy(a,words,manageCards){
     start.onclick=guard(()=>play(a,plan.queue(selected,cfg.studyLimit),cfg.typing));
 }
 
-function studyClue(type,sense,ex){
+function studyClue(lang,type,sense,ex){
     const original=type==='front',gap=type==='gap';
     const label=original?'원문':gap?'힌트':'번역문';
     const text=original?marked(ex.sentence||'',ex.form||''):esc(ex.translation);
@@ -69,7 +69,7 @@ function studyClue(type,sense,ex){
             <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>${label} 보기</span>
         </button>
-        <div id="clueText" class="${original?'example':''}" aria-hidden="true">${gap?esc(sense.meaning)+(text?'<br>':''):''}${text}</div>
+        <div id="clueText" class="${original?'example':''}"${original?` lang="${esc(lang)}"`:''} aria-hidden="true">${gap?esc(sense.meaning)+(text?'<br>':''):''}${text}</div>
     </div>`;
 }
 
@@ -91,15 +91,16 @@ function play(a,queue,typing){
         const gap=c.type==='gap',back=c.type==='back';
         const answer=gap?ex.form:back?w.term:s.meaning;
         const question=gap?blank(ex):back?s.meaning:w.term;
+        const lang=` lang="${esc(w.lang)}"`;
         show(`<div class="bar"><b>${kinds[c.type]}</b><small>${done} / ${total} 완료</small></div>
         <progress value="${done}" max="${total}"></progress>
-        <div class="flash"><h1 class="${gap||back?'short':''}">${esc(question)}</h1>
-          ${studyClue(c.type,s,ex)}
+        <div class="flash"><h1 class="${gap||back?'short':''}"${back?'':lang}>${esc(question)}</h1>
+          ${studyClue(w.lang,c.type,s,ex)}
           ${typing?input('typed','내 답'):''}
-          <div id="answer" hidden><hr><h2>${esc(answer)}</h2><small>${esc(detailValue(w.lang,s,'pos'))}</small>
+          <div id="answer" hidden><hr><h2${gap||back?lang:''}>${esc(answer)}</h2><small>${esc(detailValue(w.lang,s,'pos'))}</small>
           <p class="hint" id="comparison"></p>
-          ${gap?`<p class="term">${esc(w.term)}</p>`:''}
-          ${(gap||back)&&ex.sentence?`<p class="example">${marked(ex.sentence,ex.form)}</p>`:''}
+          ${gap?`<p class="term"${lang}>${esc(w.term)}</p>`:''}
+          ${(gap||back)&&ex.sentence?`<p class="example"${lang}>${marked(ex.sentence,ex.form)}</p>`:''}
           ${!gap&&!back&&ex.translation?`<p>${esc(ex.translation)}</p>`:''}${extras(w.lang,s)}</div>
         </div>
         <div class="bar" id="before"><button id="previous" class="plain">〈 이전</button>

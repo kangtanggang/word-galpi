@@ -10,7 +10,7 @@ function senseHTML(w,s,index,sharedReading){
     const other=labels.filter(t=>!metadata.includes(t));
     const info=[pos,...metadata.filter(t=>!pos.split(' · ').includes(t))].filter(Boolean);
     const examples=s.examples.map(ex=>ex.sentence||ex.translation||ex.literal||ex.source
-        ?exampleHTML(ex):ex.form?`<p class="hint">${esc(ex.form)}</p>`:'').join('');
+        ?exampleHTML(w.lang,ex):ex.form?`<p class="hint">${esc(ex.form)}</p>`:'').join('');
     return `<section class="sense">
         <h2>${w.senses.length>1?(index+1)+'. ':''}${esc(s.meaning)}</h2>
         ${info.length?`<span class="hint">${esc(info.join(' · '))}</span>`:''}
@@ -28,7 +28,7 @@ export function showWord(a,w,senses=w.senses){
     show(`<div class="bar"><small>${languages[w.lang]}</small>
         <button class="plain" id="editWord">편집</button></div>
         <h1 lang="${esc(w.lang)}">${esc(w.term)}${w.star?' <span class="wordStar" role="img" aria-label="즐겨찾기">★</span>':''}</h1>
-        ${shared?`<div class="hint">${esc(reading)}</div>`:''}
+        ${shared?`<div class="hint"${w.lang==='ja'?' lang="ja"':''}>${esc(reading)}</div>`:''}
         ${senses.map(s=>senseHTML(w,s,w.senses.indexOf(s),shared)).join('')}
         ${senses.length<w.senses.length?'<button class="wide plain" id="allSenses">모든 뜻 보기</button>':''}
         ${w.tags.length?`<div class="fact"><b>공통 태그</b>${tags(w.tags)}</div>`:''}

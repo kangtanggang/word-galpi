@@ -1,4 +1,5 @@
 import { prefs, languages, libraryView } from './domain/language.js';
+import { fontChoices } from './domain/fonts.js';
 import { kinds } from './domain/cards.js';
 import { settingsFile, promptsFile, settingsData } from './storage/server-files.js';
 import { validateBook } from './prompts/presets.js';
@@ -35,6 +36,7 @@ function settings(input){
             if(views[id])data.library.views[id]=libraryView(views[id]);
         }
     }
+    if(cfg.fonts!==undefined)data.fonts=fontChoices(cfg.fonts);
     if(cfg.custom!==undefined){
         if(!Array.isArray(cfg.custom))invalid();
         // Older Galpi clients reject the whole settings file if a tag has no color.

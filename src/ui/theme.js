@@ -29,6 +29,7 @@ main{padding:0 24px 23px}
 h1,h2,p,blockquote{margin:0}
 h1,.term,.example{font-family:Georgia,"Times New Roman",serif;letter-spacing:0;word-break:normal}
 h1{font-size:33px;line-height:1.15;color:var(--ink);margin:0 0 8px}
+.wordStar{font:14px/1 sans-serif;vertical-align:middle}
 h2{font-size:21px;letter-spacing:-.05em}
 .label,.hint,.status{font-size:13px;color:var(--muted)}
 .label{font-weight:700;display:block;color:var(--ink)}

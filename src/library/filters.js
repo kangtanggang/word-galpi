@@ -2,7 +2,7 @@ import { languages, libraryView } from '../domain/language.js';
 import { tagCatalog } from '../domain/filters.js';
 import { esc, options } from '../ui/view.js';
 
-const labels={level:'난이도',type:'어휘 유형',usage:'사용 상황',exam:'시험',custom:'사용자 지정'};
+const labels={level:'난이도',type:'품사·유형',usage:'사용 특성',exam:'시험',custom:'사용자 지정'};
 export const filterBar=`<div class="two">
     <select id="language" aria-label="언어">${options({'':'모든 언어',...languages},'')}</select>
     <select id="sort" aria-label="정렬">${options({recent:'최근 저장순',oldest:'오래된 순',dictionary:'사전순'},'recent')}</select></div>

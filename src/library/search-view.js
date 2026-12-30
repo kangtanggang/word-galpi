@@ -2,7 +2,7 @@ import { key, normalize } from '../domain/text.js';
 import { esc, options } from '../ui/view.js';
 
 const modes={word:'단어',example:'예문',all:'전체'};
-export const searchHints={word:'단어, 뜻, 발음 검색',example:'저장한 원문 검색',all:'단어, 예문, 상세 정보 검색'};
+export const searchHints={word:'단어, 뜻, 발음·병음 검색',example:'저장한 원문 검색',all:'단어, 예문, 상세 정보 검색'};
 
 export function searchBar(state){
     return `<div class="row searchBar">

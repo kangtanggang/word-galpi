@@ -1,3 +1,4 @@
+import { alternateMatch, simplified } from './chinese.js';
 import { detailKeys } from './language.js';
 import { detailValue } from './words.js';
 import { autoTags, previousTags } from './tags.js';
@@ -21,6 +22,7 @@ export function searchIndex(){
     const cache=new WeakMap();
     return (mode,text)=>{
         const query=key(text);
+        const folded=mode!=='example'&&/\p{Script=Han}/u.test(query)?simplified(query):'';
         const aliases={ja:readingKey('ja',query),zh:readingKey('zh',query)};
         function matches(w,s){
             if(!query&&mode!=='example')return true;
@@ -29,6 +31,7 @@ export function searchIndex(){
             if(mode!=='example'){
                 entry.word??=[w.term,s.meaning,s.reading,s.romaji].filter(Boolean).map(key);
                 if(entry.word.some(value=>value.includes(query)))return true;
+                if(folded&&w.lang==='zh'&&alternateMatch(entry.word[0],s.variants,query,folded))return true;
                 if(aliases[w.lang]&&s.reading){
                     entry.reading??=readingKey(w.lang,key(s.reading));
                     if(entry.reading.includes(aliases[w.lang]))return true;

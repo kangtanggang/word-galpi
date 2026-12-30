@@ -1,5 +1,5 @@
 import { addCards, blank } from '../domain/cards.js';
-import { languages, types, situations, levels, exams } from '../domain/language.js';
+import { languages, situations, levels, exams } from '../domain/language.js';
 import { normalize, uid, splitTags } from '../domain/text.js';
 import { prepareTags } from '../domain/tags.js';
 import { makeWord, detailValue, editDetail } from '../domain/words.js';
@@ -17,7 +17,7 @@ export function editWord(a,original,cancel=a.library){
     const details=detailEditor();
     let common;
     const commonNames=()=>common??=[...(cfg.custom||[]).map(t=>t.name),...[...a.db.byKey.values()].flatMap(word=>word.tags)];
-    const senseNames=()=>[...levels[w.lang],...types,...situations,...exams[w.lang],...w.auto,...w.senses.flatMap(s=>s.auto)];
+    const senseNames=()=>[...levels[w.lang],...situations,...exams[w.lang],...w.auto,...w.senses.flatMap(s=>s.auto)];
     function render(){
         show(`<div class="bar"><h2>${original?'표현 편집':'직접 추가'}</h2>${check('fav','즐겨찾기',w.star)}</div>
             <div class="two">${input('term','표제어',w.term)}<label>언어<select id="lang" ${original?'disabled':''}>${options(languages,w.lang)}</select></label></div>
@@ -30,7 +30,7 @@ export function editWord(a,original,cancel=a.library){
             <div id="autoTags${i}"></div>
             <div class="detailEditor"></div>
             ${s.examples.map((e,j)=>`<details ${j===0?'open':''}><summary>예문 ${j+1} · ${esc(e.form||w.term)}</summary>
-            ${['form','sentence','translation','literal','source'].map((id,n)=>input('ex'+i+'-'+j+id,['원문에 나온 형태','원문','번역','직역','화자'][n],e[id],n>0&&n<4)).join('')}
+            ${['form','sentence','translation','literal','source'].map((id,n)=>input('ex'+i+'-'+j+id,['원문에 나온 형태','원문','번역','구문별 해석','화자'][n],e[id],n>0&&n<4)).join('')}
             <button class="plain danger removeEx" data-j="${j}">예문 삭제</button></details>`).join('')}
             <button class="plain addEx">＋ 예문</button>
             </section>`).join('')}

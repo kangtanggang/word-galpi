@@ -81,5 +81,7 @@ export function notebook(files) {
         // Only retire pages previously owned by this notebook, after publication.
         void parallel(obsolete.map(name=>()=>files.retire(name).catch(()=>{})));
     }
-    return {load,commit,byKey};
+    // Use the directory already read by load(), without fetching unrelated pages.
+    function* keys(){for(const page of index?.pages??[])yield* page.keys;}
+    return {load,commit,byKey,keys};
 }

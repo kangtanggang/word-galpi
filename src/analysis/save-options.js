@@ -17,7 +17,6 @@ export function learningInfo(row,item,index){
         return `<div class="bar"><span><small>${fields[id]}</small> ${values}</span>${action(id)}</div>`;
     }).join('');
     return exampleHTML(row.lang,row,action)+extras(row.lang,row,action)+badges
-        +(row.level||row.exam?.length?'<p class="hint">난이도와 시험 관련성은 AI 추정이에요.</p>':'')
         +(choices?'<details><summary>저장 항목 변경</summary>'+choices+'</details>':'');
 }
 
@@ -49,8 +48,11 @@ export function bindSaveOptions(el,index,row,item,word,include){
             const example=id==='translation'||id==='literal';
             sync(!sense||tagKeys.includes(id)||(example&&!duplicate));
         }
-        if(word)el.querySelector('.destinationHint').textContent=duplicate
-            ?'같은 예문이 있어요. 선택한 태그만 추가돼요.'
-            :'기존 뜻을 고르면 새 예문과 선택한 태그만 추가돼요.';
+        if(word){
+            const variant=sense&&!sense.variants&&row.variants?' 비어 있는 다른 표기도 채워요.':'';
+            el.querySelector('.destinationHint').textContent=(duplicate
+                ?'같은 예문이 있어요. 선택한 태그를 추가해요.'
+                :'기존 뜻을 고르면 새 예문과 선택한 태그를 추가해요.')+variant;
+        }
     };
 }

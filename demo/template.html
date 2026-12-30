@@ -49,6 +49,15 @@ const samples=[
     ['站台','林','他<em>忍不住</em>笑了出来。','그는 웃음을 참지 못하고 웃음을 터뜨렸다.',[
         ['忍不住','忍不住','동사','참지 못하다','rěn bu zhù','不想忍은 참을 뜻이 없음을, 忍不住는 억누르려 해도 뜻대로 되지 않음을 나타내요.','HSK 4']]]
 ];
+const chineseExamples=[
+    ['','林','他有点吃<em>醋</em>了。','그는 조금 질투가 났다.',[
+        ['吃醋','吃醋','관용구','질투하다','chī cù','직역하면 ‘식초를 먹다’예요. 嫉妒보다 구어적이고 연애 관계에서 느끼는 질투를 장난스럽게 표현할 때도 써요.','HSK 5'],
+        ['醋','醋','명사','식초','cù','酸은 신맛을, 醋는 신맛을 내는 식초를 가리켜요. 여기서는 吃醋의 일부예요.','HSK 4'],
+        ['吃','吃','동사','먹다','chī','进食보다 일상적인 말이에요. 여기서는 吃醋 전체가 질투한다는 뜻이에요.','HSK 1']]],
+    ['','林','我<em>问哥</em>哥几点出发。','나는 형에게 몇 시에 출발하는지 물었다.',[
+        ['问','问','동사','묻다','wèn','询问보다 일상적인 질문에 널리 써요.','HSK 1'],
+        ['哥哥','哥哥','명사','형, 오빠','gēge','哥보다 친근하게 부르는 느낌을 줄 수 있어요.','HSK 1']]]
+];
 let current=0;
 const chat=document.querySelector('#chat');
 function choose(i){
@@ -58,6 +67,7 @@ function choose(i){
     document.querySelectorAll('nav button').forEach((btn,j)=>btn.classList.toggle('on',i===j));
     chat.innerHTML='<div class="mes" mesid="0"><div class="ch_name">'+name+'</div><div class="mes_text"><p>'+sentence+'</p></div></div>';
     if(i===0)chat.innerHTML+='<div class="mes" mesid="1"><div class="ch_name">Mira</div><div class="mes_text"><p>She tried to <em>catch her breath</em>.</p></div></div>';
+    if(i===2)for(const sample of chineseExamples)chat.innerHTML+='<div class="mes" mesid="0"><div class="ch_name">林</div><div class="mes_text"><p>'+sample[2]+'</p></div></div>';
 }
 document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>choose(i));
 choose(0);
@@ -79,10 +89,11 @@ const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[curren
     ConnectionManagerRequestService:{async sendRequest(id,messages){
         const {focus,context}=JSON.parse(messages.at(-1).content);
         const sample=context.includes('breath')?['','Mira','She tried to catch her breath.','그녀는 숨을 고르려 했다.',[["catch one's breath",'catch her breath','관용구','숨을 고르다','','catch your breath는 호흡을 되찾는 순간을, breathe는 숨을 쉬는 동작을 가리켜요.','B1']]]:samples[current];
-        const entries=sample[4].map(([term,form,pos,meaning,reading,nuance,level])=>({term,form,pos,meaning,reading,nuance,level,
+        const example=chineseExamples.find(s=>context.includes(s[2].replace(/<\/?em>/g,'')))||sample;
+        const entries=example[4].map(([term,form,pos,meaning,reading,nuance,level])=>({term,form,pos,meaning,reading,nuance,level,
             ...(term==='linger'?{relations:'유의어 stay on — 더 머무르다 / 반의어 leave promptly — 곧바로 떠나다',pairs:'linger in the doorway — 문간에서 발길을 떼지 못하다 / linger a little longer — 조금 더 머무르다',family:'lingerer (명사) 오래 머무르는 사람'}:{}),
             ...(term==='glimpse'?{pairs:'catch a glimpse of — 잠깐 보다'}:{}),
-            translation:sample[3],usage:['행동묘사'],sentence:sample[2].replace(/<\/?em>/g,''),primary:form.toLowerCase().includes(focus.toLowerCase())}));
+            translation:example[3],usage:['행동묘사'],sentence:example[2].replace(/<\/?em>/g,''),primary:form.toLowerCase().includes(focus.toLowerCase())||focus.includes(form)}));
         if(!entries.some(e=>e.primary))throw Error('체험판에서는 밑줄 친 예시 표현만 선택해 주세요.');
         return {content:JSON.stringify({items:entries.sort((a,b)=>Number(b.primary)-Number(a.primary))})};
     }}

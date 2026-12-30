@@ -794,7 +794,7 @@ try{
     await loc('#preset').selectOption('-1');
     assert.equal(await loc('#edit-extraction').isEditable(),false);
     await click('#samplePreview summary');
-    await loc('#sampleText').filter({hasText:'form은 focus가 포함된'}).waitFor();
+    await loc('#sampleText').filter({hasText:'숙어·구동사·관용구'}).waitFor();
     await click('#samplePreview summary');
     await loc('#preset').selectOption('0');
     await click('#copyPreset');await loc('#presetName').fill('문학 연습');
@@ -838,6 +838,27 @@ try{
     await click('#close');await click('#preview');
     assert.equal(await loc('#lookupPreset').inputValue(),'-1');
     await click('#close');
+    await loc('nav button').nth(2).click();
+    async function chineseSelection(index){
+        await loc('#chat em').nth(index).evaluate(el=>{
+            const r=document.createRange();r.selectNodeContents(el);
+            const s=getSelection();s.removeAllRanges();s.addRange(r);
+        });
+        await click('.chip');await loc('#mode').selectOption('0');await click('#analyze');
+        await loc('#save').waitFor();
+    }
+    await chineseSelection(1);
+    assert.deepEqual(await loc('.result summary .term').allTextContents(),['吃醋','醋','吃']);
+    assert.match(await loc('.result').first().innerText(),/직역하면/);
+    assert.equal(await loc('.choose:checked').count(),1);
+    await shot('idiom',loc('dialog'));
+    await click('#pick0');await click('#pick1');await click('#save');
+    assert.equal(await loc('.flash [lang=zh]').innerText(),'醋');
+    await click('#read');
+    await chineseSelection(2);
+    assert.deepEqual(await loc('.result summary .term').allTextContents(),['问','哥哥']);
+    await click('#pick1');await click('#save');
+    assert.deepEqual(await loc('.flash [lang=zh]').allTextContents(),['问','哥哥']);
     assert.deepEqual(errors,[]);console.log(mobile?'mobile passed':'desktop passed');await page.close();
  }
  if(part&&part!=='host')return;
@@ -912,7 +933,8 @@ try{
  await click('#previewPrompt summary');
  await page.locator('.promptPreview').filter({hasText:'Give up now'}).waitFor();
  const preview=await page.locator('.promptPreview').textContent();
- assert.match(preview,/form은 focus가 포함된/);
+ assert.match(preview,/숙어·구동사·관용구/);
+ assert.doesNotMatch(preview,/form은 focus가 포함된/);
  assert.doesNotMatch(preview,/목적어가 끼어든 구동사/);
  assert.doesNotMatch(preview,/private|Stay here/);
  await click('#previewPrompt summary');

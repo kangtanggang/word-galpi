@@ -14,7 +14,7 @@ import { openPreferences } from '../src/preferences.js';
 import { fontChoices, fontStack } from '../src/domain/fonts.js';
 import { themeChoice } from '../src/domain/themes.js';
 import { settingsFile, promptsFile } from '../src/storage/server-files.js';
-import { parseResults, buildPrompt } from '../src/analysis/model.js';
+import { parseResults, buildPrompt, analyze } from '../src/analysis/model.js';
 import { recentAnalysis, rememberAnalysis } from '../src/analysis/recent.js';
 import { learningInfo } from '../src/analysis/save-options.js';
 import { restore, tsv } from '../src/transfer/formats.js';
@@ -218,7 +218,8 @@ test('original and current prompts keep their field rules, request order and sav
     const old=buildPrompt(req,{...opts,...original});
     const current=buildPrompt(req,{...opts,...builtIn});
     assert.deepEqual(old[1],current[1]);
-    assert.match(old[0].content,/form은 focus가 포함된/);
+    assert.match(old[0].content,/숙어·구동사·관용구/);
+    assert.doesNotMatch(old[0].content,/form은 focus가 포함된/);
     assert.match(old[0].content,/nuance = 한국어 뜻이 비슷한/);
     assert.match(old[0].content,/literal = 예문 직역\n학습자 요청 별도 지시\n출력 구조/);
     assert.doesNotMatch(old[0].content,/목적어가 끼어든 구동사|gave…up/);
@@ -244,11 +245,63 @@ test('the selected sentence is sent by the current prompt only while it is in th
     const opts=prefs().langs.en;
     const r={...req,mode:0,scope:'up',context:'He looked up. I gave him up.',sentence:'I gave him up.'};
     const [system,user]=buildPrompt(r,opts);
-    assert.equal(JSON.parse(user.content).focusSentence,r.sentence);assert.match(system.content,/focusSentence 속 focus/);
+    assert.equal(JSON.parse(user.content).focusSentence,r.sentence);assert.match(system.content,/Locate focus in focusSentence/);
     assert.deepEqual(buildPrompt(r,{...opts,...original}),buildPrompt({...r,sentence:undefined},{...opts,...original}));
     for(const change of [{context:'He looked up.'},{context:r.sentence},{focus:'looked'},{sentence:undefined}]){
         assert.doesNotMatch(JSON.stringify(buildPrompt({...r,...change},opts)),/focusSentence/);
     }
+});
+test('a selection crossing word boundaries expands both edges, including low-level words',()=>{
+    const context='我问哥哥几点出发。',opts={...prefs().langs.zh,level:'HSK 5'};
+    const request={...req,lang:'zh',focus:'问哥',scope:'问哥',context,mode:0,limit:1};
+    const items=['我','问','哥哥','出发'].map(term=>({...row,term,form:term,primary:true,level:'HSK 1',sentence:context}));
+    const parse=(changes={})=>parseResults(JSON.stringify({items}),{...request,...changes},opts).map(r=>r.term);
+    assert.deepEqual(parse(),['问','哥哥']);
+    assert.deepEqual(parse({mode:1,scope:context}),['问','哥哥']);
+    assert.deepEqual(parse({focus:'哥几'}),['哥哥']);
+    assert.throws(()=>parse({focus:'点'}));
+    const line='喜欢音乐。';
+    assert.deepEqual(parseResults(JSON.stringify({items:['喜欢','音乐'].map(term=>({...row,term,form:term,sentence:line}))}),
+        {...request,focus:'欢音',context:line},opts).map(r=>r.term),['喜欢','音乐']);
+});
+test('one request returns the whole idiom first and independently selectable component words',async()=>{
+    const context='他有点吃醋了。',opts={...prefs().langs.zh,level:'HSK 6'};
+    const request={...req,lang:'zh',focus:'醋',scope:'醋',context,mode:0};
+    const items=['他','吃','醋','吃醋','吃醋'].map(term=>({...row,term,form:term,primary:true,level:'HSK 1',sentence:context}));
+    let calls=0;
+    const service={getSupportedProfiles:()=>[{id:'demo'}],sendRequest:async(id,messages,tokens)=>{
+        calls++;
+        assert.equal(tokens,3200);
+        assert.match(messages[0].content,/问哥.*哥哥/);
+        return {content:JSON.stringify({items})};
+    }};
+    const rows=await analyze({ConnectionManagerRequestService:service},request,opts,new AbortController().signal);
+    assert.equal(calls,1);
+    assert.deepEqual(rows.map(r=>r.term),['吃醋','吃','醋']);
+    assert.equal(rows[1].componentOf,'吃醋');
+    const session=rememberAnalysis(rows,opts);
+    assert.deepEqual(session.items.map(i=>i.picked),[true,false,false]);
+    assert.ok(session.items.every(i=>i.keep.has('nuance')));
+    for(const base of [builtIn,original]){
+        const prompt=analyze=>buildPrompt(request,{...opts,...base,analyze})[0].content;
+        assert.match(prompt(['nuance']),/nuance = .*literal image/);
+        assert.doesNotMatch(prompt([]),/literal image|선택 표현 하나만|form은 focus가 포함된/);
+    }
+});
+test('recommendation cap excludes idioms and components, and unrelated context stays outside selection',()=>{
+    const sentence='I gave him up today.',context='I looked up. '+sentence;
+    const items=[{...row,form:'looked up',term:'look up',sentence:'I looked up.',primary:true},
+        ...['him','gave…up','gave','today'].map(form=>({...row,form,term:form,sentence,level:'B2'}))];
+    const parse=mode=>parseResults(JSON.stringify({items}),{...req,mode,scope:sentence,sentence,context,limit:1},prefs().langs.en);
+    assert.deepEqual(parse(0).map(r=>r.form),['gave…up','gave']);
+    assert.deepEqual(parse(1).map(r=>r.form),['gave…up','gave','him']);
+    assert.throws(()=>parseResults(JSON.stringify({items:[items[2]]}),{...req,mode:0,focus:'him',context},prefs().langs.en));
+});
+test('Japanese idioms and independent components keep the same source sentence',()=>{
+    const context='彼は顔が広い。';
+    const items=['顔が広い','顔','広い','彼'].map(form=>({...row,form,term:form,sentence:context}));
+    const rows=parseResults(JSON.stringify({items}),{...req,lang:'ja',focus:'広',mode:0,context},prefs().langs.ja);
+    assert.deepEqual(rows.map(r=>r.term),['顔が広い','顔','広い']);
 });
 test('quote style differences are accepted and the original text is kept',()=>{
     const context='He looked up.\n“I didn’t give him up,” she said.';

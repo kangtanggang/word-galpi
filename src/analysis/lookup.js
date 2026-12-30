@@ -33,7 +33,7 @@ export function lookup(a){
        <div class="actions"><button id="cancel">취소</button><button class="primary" id="analyze">${demo?'예시 분석':'분석하기'}</button></div>`);
     function summary(){
         const l=cfg.langs[$('#lang').value];
-        $('#summary').textContent='내 수준 · '+(l.level||'미설정')+'　'+(+$('#mode').value?'추가 추천 · '+(cfg.limit?cfg.limit+'개 이내':'제한 없음'):'선택한 의미 단위만 분석');
+        $('#summary').textContent='내 수준 · '+(l.level||'미설정')+'　'+(+$('#mode').value?'추가 추천 · '+(cfg.limit?cfg.limit+'개 이내':'제한 없음'):'선택한 부분의 표현과 구성 어휘');
     }
     function range(){
         const i=+$('#mode').value;

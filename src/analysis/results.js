@@ -27,13 +27,13 @@ export async function results(a,session){
             <option value="new">＋ 새로운 의미로 추가</option><option value="skip">저장하지 않음</option></select></label>
             <p class="hint destinationHint"></p>`:'';
         return `<div class="result page"><input class="choose" id="pick${i}" aria-label="${esc(r.term)} 선택" type="checkbox" ${items[i].picked?'checked':''}>
-        <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}</small>
+        <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}${r.componentOf?' · '+esc(r.componentOf)+' 구성 어휘':''}</small>
         ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${esc(r.meaning)}</span></summary>
         ${learningInfo(r,items[i],i)}
         </details>${dup}</div>`;
     }).join('');
     show(`<div class="bar"><h2>분석한 표현 <small>${rows.length}</small></h2><button class="plain" id="selectAll">전체 선택</button></div>
-       <p class="hint">선택한 표현이 맨 위에 나와요. 다음 분석이 성공하거나 새로고침하기 전까지 단어장 → 최근 분석에서 다시 볼 수 있어요.</p>${html}
+       <p class="hint">선택한 부분의 표현과 구성 어휘가 먼저 나와요. 다음 분석이 성공하거나 새로고침하기 전까지 단어장 → 최근 분석에서 다시 볼 수 있어요.</p>${html}
        <div id="userTags" class="tagrow"></div>${input('tags','공통 태그 추가 · 쉼표로 구분')}
        <div class="actions sticky"><button id="save" class="primary"></button></div>`,'',()=>results(a,session));
     const selected=tagPicker(a,session.selectedTags);

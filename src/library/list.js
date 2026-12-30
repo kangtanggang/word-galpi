@@ -1,28 +1,26 @@
 import { allCards } from '../domain/cards.js';
 import { recentAnalysis } from '../analysis/recent.js';
 import { languages } from '../domain/language.js';
-import { detailValue } from '../domain/words.js';
-import { key, unique } from '../domain/text.js';
-import { tagsOf, matchingSenses, autoTags, previousTags, wordView } from '../domain/tags.js';
+import { searchIndex, exampleGroups } from '../domain/search.js';
+import { unique } from '../domain/text.js';
+import { tagsOf, matchingSenses, wordView } from '../domain/tags.js';
 import { esc, options, check } from '../ui/view.js';
+import { searchBar, searchHints, highlight, showExamples } from './search-view.js';
 
 const pageSize=30;
-function wordSummary(w,senses){
+function wordSummary(w,senses,search){
     const {lang}=w;
+    const mark=value=>highlight(value,search.query);
     const readings=lang==='ja'||lang==='zh'?senses.map(s=>s.reading?.trim()||''):[];
     const separate=readings.some(value=>value!==readings[0]);
-    const reading=value=>value?` <small lang="${esc(lang)}">${esc(value)}</small>`:'';
+    const reading=value=>value?` <small lang="${esc(lang)}">${mark(value)}</small>`:'';
     const star=w.star?'<span role="img" aria-label="즐겨찾기">★</span>':'';
-    const title=`<span><b class="term" lang="${esc(lang)}">${esc(w.term)}</b>${separate?'':reading(readings[0])}</span>`;
+    const title=`<span><b class="term" lang="${esc(lang)}">${mark(w.term)}</b>${separate?'':reading(readings[0])}</span>`;
     const meanings=separate
-        ?senses.map((s,i)=>`<span>${esc(s.meaning)}${reading(readings[i])}</span>`).join('')
-        :`<span>${esc(senses.map(s=>s.meaning).join(' · '))}</span>`;
-    return `<span class="wordTitle">${title}${star}</span>${meanings}`;
-}
-function searchable(w,s){
-    const parts=[w.term,...w.tags,...previousTags(w),...autoTags(w,s),detailValue(w.lang,s,'pos'),s.meaning,s.reading];
-    for(const ex of s.examples)parts.push(ex.source,ex.form,ex.sentence,ex.translation);
-    return key(parts.join(' '));
+        ?senses.map((s,i)=>`<span>${mark(s.meaning)}${reading(readings[i])}</span>`).join('')
+        :`<span>${senses.map(s=>mark(s.meaning)).join(' · ')}</span>`;
+    const preview=search.preview(w,senses);
+    return `<span class="wordTitle">${title}${star}</span>${meanings}${preview?`<span class="searchPreview">${mark(preview)}</span>`:''}`;
 }
 export async function showLibrary(a) {
     const {db,cfg,$,all,show,status,guard}=a;
@@ -30,7 +28,7 @@ export async function showLibrary(a) {
     const map=await db.load();
     if(!a.dialog.open)return;
     const words=[...map.values()].sort((a,b)=>b.added-a.added);
-    const state=a.filter??={lang:'',filter:'',query:'',tags:new Set(),page:0};
+    const state=a.filter??={lang:'',filter:'',mode:'word',query:'',tags:new Set(),page:0};
     const custom=cfg.custom||[];
     const counts=new Map();
     for(const w of words)for(const tag of tagsOf(w))counts.set(tag,(counts.get(tag)||0)+1);
@@ -42,7 +40,7 @@ export async function showLibrary(a) {
     show(`<div class="bar"><h2>내 단어장 <small>${words.length}</small></h2>
         <div class="row">${recent?'<button class="plain" id="recent">최근 분석</button>':''}<button class="plain" id="manual">＋ 직접 추가</button><button id="files" class="plain">파일</button></div></div>
         ${old?`<button class="wide" id="migrate">이전 버전 카드 ${old}개 가져오기</button>`:''}
-        <input id="search" type="search" placeholder="표현, 뜻, 예문, 화자 검색" aria-label="검색" value="${esc(state.query)}">
+        ${searchBar(state)}
         <div class="two"><select id="language" aria-label="언어">${options({'':'모든 언어',...languages},state.lang)}</select>
         <select id="filter" aria-label="보기">${options({'':'최근 저장순',stars:'즐겨찾기',...(cfg.study?{due:'오늘 복습',new:'새 카드'}:{}),az:'가나다 · ABC'},state.filter)}</select></div>
         <div class="bar"><button class="plain" id="filters">태그 필터</button><button class="plain" id="manage">태그 관리</button><button class="plain" id="clear">필터 초기화</button></div>
@@ -58,15 +56,12 @@ export async function showLibrary(a) {
         const { results }=await import('../analysis/results.js');
         if(a.dialog.open)await results(a,recent);
     });
-    const picked=new Set(),cache=new Map();
-    let matches=[],multi=false,timer,query='',filters=[];
+    const picked=new Set(),index=searchIndex();
+    let matches=[],results,multi=false,timer,search,filters=[];
     function scope(w){
         const senses=filters.length?matchingSenses(w,filters):w.senses;
-        if(!query)return senses;
-        return senses.filter(s=>{
-            if(!cache.has(s))cache.set(s,searchable(w,s));
-            return cache.get(s).includes(query);
-        });
+        if(!search.query&&search.mode!=='example')return senses;
+        return senses.filter(s=>search.matches(w,s));
     }
     const selection=(requirePicked=false)=>{
         if(timer){clearTimeout(timer);timer=0;render();}
@@ -80,9 +75,8 @@ export async function showLibrary(a) {
         $('#pickAll').textContent=matches.length&&matches.every(w=>picked.has(w.id))?'선택 해제':'검색 결과 전체 선택';
         if(cfg.study)$('#review').textContent='복습 · '+(picked.size||matches.length)+'개';
     }
-    function render(reset=true){
-        if(reset)state.page=0;
-        query=key(state.query);
+    function refreshMatches(){
+        search=index(state.mode,state.query);
         filters=[...state.tags];
         matches=words.filter(w=>{
             if(state.lang&&w.lang!==state.lang)return false;
@@ -92,15 +86,22 @@ export async function showLibrary(a) {
             if(state.filter==='new')return allCards({senses}).some(c=>!c.due);
             return senses.length>0;
         });
-        if(reset&&picked.size){
+        if(picked.size){
             const visible=new Set(matches.map(w=>w.id));
             for(const id of picked)if(!visible.has(id))picked.delete(id);
         }
         if(state.filter==='az')matches.sort((a,b)=>a.term.localeCompare(b.term));
-        const pages=Math.ceil(matches.length/pageSize);
+        results=search.mode==='example'?exampleGroups(matches,scope,search.query):matches;
+    }
+    function render(reset=true){
+        if(timer){clearTimeout(timer);timer=0;reset=true;}
+        if(reset)state.page=0;
+        if(reset||!results)refreshMatches();
+        const examples=search.mode==='example';
+        const pages=Math.ceil(results.length/pageSize);
         state.page=Math.max(0,Math.min(state.page,pages-1));
-        const rows=matches.slice(state.page*pageSize,(state.page+1)*pageSize);
-        $('#matches').textContent=matches.length+'개 표현';
+        const rows=results.slice(state.page*pageSize,(state.page+1)*pageSize);
+        $('#matches').textContent=(examples?results.length+'개 예문 · ':'')+matches.length+'개 표현';
         $('#pages').hidden=pages<=1;
         $('#page').textContent=(state.page+1)+' / '+pages;
         $('#prev').disabled=!state.page;
@@ -108,10 +109,15 @@ export async function showLibrary(a) {
         $('#filters').textContent=state.tags.size?'태그 · '+[...state.tags].join(', '):'태그 필터';
         $('#bulk').hidden=!multi;
         $('#multi').textContent=multi?'완료':'선택';
-        $('.list').innerHTML=rows.map((w,i)=>`<div class="wordrow">${multi?check('select'+i,'',picked.has(w.id),'aria-label="선택"'):''}
-           <button class="item">${wordSummary(w,scope(w))}</button></div>`).join('')||
-           `<p class="box">${words.length?'조건에 맞는 표현이 없어요.':'채팅 원문을 선택하고 책 버튼을 눌러 첫 표현을 저장하세요.'}</p>`;
         $('.list').scrollTop=0;
+        if(rows.length&&examples){
+            showExamples($('.list'),rows,search.query,multi,picked,openWord,count);
+            count();
+            return;
+        }
+        $('.list').innerHTML=rows.map((w,i)=>`<div class="wordrow">${multi?check('select'+i,'',picked.has(w.id),'aria-label="선택"'):''}
+           <button class="item">${wordSummary(w,scope(w),search)}</button></div>`).join('')||
+           `<p class="box">${words.length?(examples?'조건에 맞는 원문 예문이 없어요.':'조건에 맞는 표현이 없어요.'):'채팅 원문을 선택하고 책 버튼을 눌러 첫 표현을 저장하세요.'}</p>`;
         all('.item').forEach((button,i)=>{
             const w=rows[i];
             if(multi)$('#select'+i).onchange=e=>{if(e.target.checked)picked.add(w.id);else picked.delete(w.id);count();};
@@ -140,15 +146,19 @@ export async function showLibrary(a) {
         for(const w of matches)if(yes)picked.add(w.id);else picked.delete(w.id);
         render(false);
     };
-    const search=$('#search');
-    search.oninput=()=>{
-        state.query=search.value;clearTimeout(timer);
-        timer=setTimeout(()=>{timer=0;if(search.isConnected)render();},130);
+    const field=$('#search');
+    field.oninput=()=>{
+        state.query=field.value;clearTimeout(timer);
+        timer=setTimeout(()=>{timer=0;if(field.isConnected)render();},130);
+    };
+    $('#searchMode').onchange=e=>{
+        state.mode=e.target.value;
+        field.placeholder=searchHints[state.mode];
+        render();
     };
     $('#language').onchange=e=>{state.lang=e.target.value;render();};
     $('#filter').onchange=e=>{state.filter=e.target.value;render();};
-    function openWord(word){
-        const senses=scope(word);
+    function openWord(word,senses=scope(word)){
         return guard(async()=>{
             const { showWord }=await import('./detail.js');
             if(a.dialog.open)showWord(a,word,senses);

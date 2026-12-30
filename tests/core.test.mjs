@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prefs, detect, fieldsFor } from '../src/domain/language.js';
 import { wordKey } from '../src/domain/text.js';
+import { searchIndex, exampleGroups } from '../src/domain/search.js';
+import { highlight } from '../src/library/search-view.js';
 import { autoTags, matchingSenses, previousTags, prepareTags, renameTag, tagsOf, wordView } from '../src/domain/tags.js';
 import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
@@ -21,6 +23,51 @@ function word(i=0){
     appendRow(w,row,'new',prefs(),['translation','nuance']);
     return w;
 }
+test('word, example and full queries search different fields without crossing boundaries',()=>{
+    const search=searchIndex(),w=word(),s=w.senses[0];
+    s.examples[0].literal='직역 예시';
+    w.tags=['연습'];s.auto=['A2'];s.origin='어원 메모';
+    const hits=(mode,q)=>search(mode,q).matches(w,s);
+    for(const q of ['WORD 0','포기'])assert.ok(hits('word',q));
+    for(const q of ['gave up','Kim','오늘','직역','그만두다','어원 메모','구동사','A2','연습']){
+        assert.equal(hits('word',q),false,q);
+        assert.equal(hits('all',q),true,q);
+        assert.equal(hits('example',q),q==='gave up',q);
+    }
+    assert.equal(hits('all','word 0 포기하다'),false);
+    assert.equal(search('all','GAVE').preview(w,[s]),row.sentence);
+    assert.equal(search('all','어원').preview(w,[s]),s.origin);
+    s.examples=[];
+    assert.equal(searchIndex()('example','').matches(w,s),false);
+});
+test('reading search respects language and preserves the saved reading',()=>{
+    const search=searchIndex();
+    for(const [lang,reading,query] of [['ja','きにする','キニスル'],['ja','コーヒー','こーひー'],['zh','rěn bu zhù','renbuzhu'],['zh','lǜ','lü']]){
+        const w=word(),s=w.senses[0];
+        w.lang=lang;s.reading=reading;
+        assert.ok(search('word',query).matches(w,s));
+        assert.ok(search('all',query).matches(w,s));
+        assert.equal(search('example',query).matches(w,s),false);
+        assert.equal(s.reading,reading);
+    }
+});
+test('sentence grouping keeps distinct source sentences and all associated senses',()=>{
+    const a=word(1),b=word(2);
+    appendRow(a,row,'new',prefs(),[]);
+    a.senses[0].examples.push({...a.senses[0].examples[0],form:'up'});
+    b.senses[0].examples.push({...b.senses[0].examples[0],sentence:'I gave up yesterday.'});
+    const groups=exampleGroups([a,b],w=>w.senses,'gave');
+    assert.equal(groups.length,2);
+    assert.deepEqual(groups[0].links.map(link=>link.word.term),[a.term,b.term]);
+    assert.deepEqual(groups[0].links[0].senses,a.senses);
+    assert.equal(exampleGroups([a,b],w=>w.senses,'yesterday').length,1);
+    assert.equal(exampleGroups([a,b],w=>w.senses,'오늘').length,0);
+});
+test('query highlights are literal, repeated and escaped',()=>{
+    assert.equal(highlight('<i>Up up</i>','up'),'&lt;i&gt;<mark>Up</mark> <mark>up</mark>&lt;/i&gt;');
+    assert.equal(highlight('x + y','+'),'x <mark>+</mark> y');
+    assert.equal(highlight('ＡＢＣ','abc'),'<mark>ＡＢＣ</mark>');
+});
 function mock(){
     const data=new Map(),writes=[],reads=[];
     return {read:async name=>{reads.push(name);return structuredClone(data.get(name)??null);},

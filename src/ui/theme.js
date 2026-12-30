@@ -182,7 +182,13 @@ button.tag{border:1px solid var(--line);margin:0}
 .flash .short{font-size:22px;line-height:1.5}
 .flash .example,.grid .example{white-space:pre-wrap}
 .flash .fact{margin:6px 0}
-#search{padding:10px 2px;margin-bottom:6px}
+.searchBar{border-bottom:1px solid var(--line);margin-bottom:6px}
+#searchMode{width:auto;flex:none;margin:0;border:0;border-radius:0;padding:9px 3px 9px 0;color:var(--ink);font-size:14px;font-weight:600}
+#search{padding:10px 2px;min-width:0;border:0}
+.searchPreview{font-size:14px;line-height:1.55;color:var(--muted);margin-top:4px}
+.sentenceHit{padding:12px 4px;border-bottom:1px solid var(--line)}
+.sentenceLinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.sentenceLinks .tag{padding:5px 10px;min-height:34px;font-size:14px;max-width:100%}
 @media(max-width:560px){
  dialog{width:100%}select{font-size:16px;padding-inline:5px}.two{column-gap:9px}
  .result{padding-left:26px}.result .excerpt{margin-left:-26px}

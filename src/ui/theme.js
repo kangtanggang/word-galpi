@@ -222,7 +222,7 @@ button.tag{border:1px solid var(--line);margin:0}
 .flash .fact{margin:6px 0}
 #studyReading{display:block;font-size:15px;line-height:var(--u,1.55)}
 .flash details{margin-block:var(--u,10px) 0;text-align:left}
-.flash summary{padding:0;line-height:var(--u,36px)}
+.flash summary{font-size:12px;padding:0;line-height:var(--u,36px)}
 .searchBar{border-bottom:1px solid var(--line);margin-bottom:6px}
 #searchMode{width:auto;flex:none;margin:0;border:0;border-radius:0;padding:9px 3px 9px 0;color:var(--ink);font-size:14px;font-weight:600}
 #search{padding:10px 2px;min-width:0;border:0}

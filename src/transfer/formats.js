@@ -1,5 +1,6 @@
 import { languages, prefs } from '../domain/language.js';
-import { normalize, key, wordKey, uid, tagsOf } from '../domain/text.js';
+import { normalize, key, wordKey, uid, unique } from '../domain/text.js';
+import { tagsOf, autoTags } from '../domain/tags.js';
 import { makeWord, appendRow, validateWord, detailValue } from '../domain/words.js';
 
 export const columns={Word:'표제어',Meaning:'뜻',Reading:'발음',PartOfSpeech:'유형',Example:'예문',Translation:'번역',Nuance:'뉘앙스',Language:'언어',Tags:'태그'};
@@ -13,15 +14,19 @@ export function tsv(words,fields=Object.keys(columns),simple=false){
     if(order.includes('Tags'))lines.push('#tags column:'+(order.indexOf('Tags')+1));
     lines.push('#columns:'+order.join('\t'));
     for(const w of words){
-        const values={Word:w.term,Language:languages[w.lang],Tags:tagsOf(w).map(t=>t.replace(/\s+/g,'_')).join(' ')};
+        const values={Word:w.term,Language:languages[w.lang]};
+        const tagList=items=>items.map(t=>t.replace(/\s+/g,'_')).join(' ');
         const backs=[];
         for(const s of w.senses){
-            const row={...values,GalpiID:w.id+'-'+s.id,Meaning:s.meaning,Reading:s.reading,PartOfSpeech:detailValue(w.lang,s,'pos'),Nuance:detailValue(w.lang,s,'nuance'),
+            const row={...values,Tags:tagList(unique([...w.tags,...autoTags(w,s)])),GalpiID:w.id+'-'+s.id,Meaning:s.meaning,Reading:s.reading,PartOfSpeech:detailValue(w.lang,s,'pos'),Nuance:detailValue(w.lang,s,'nuance'),
                 Example:s.examples.map(e=>e.sentence).filter(Boolean).join(' / '),Translation:s.examples.map(e=>e.translation).filter(Boolean).join(' / ')};
             if(simple)backs.push(fields.filter(id=>!['Word','Tags'].includes(id)).map(k=>row[k]).filter(Boolean).join(' · '));
             else lines.push(order.map(k=>tsvCell(row[k])).join('\t'));
         }
-        if(simple)lines.push(order.map(k=>tsvCell(({Front:w.term,Back:backs.join(' ／ '),Tags:values.Tags})[k])).join('\t'));
+        if(simple){
+            const note={Front:w.term,Back:backs.join(' ／ '),Tags:tagList(tagsOf(w))};
+            lines.push(order.map(k=>tsvCell(note[k])).join('\t'));
+        }
     }
     return lines.join('\n')+'\n';
 }

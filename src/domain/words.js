@@ -2,6 +2,7 @@ import { kinds, addCards, blank } from './cards.js';
 import { languages, detailKeys, tagKeys } from './language.js';
 import { posLabel } from './grammar.js';
 import { key, uid, unique, normalize } from './text.js';
+import { prepareTags } from './tags.js';
 
 // Read legacy galpi-v2 fields without changing the record during review or export.
 const oldNuance=['register','caution'];
@@ -70,8 +71,9 @@ export function hasExample(sense,row){
 export function appendRow(w,row,destination,settings,keep,tags=[]) {
     let sense=w.senses.find(s=>s.id===destination);
     if(!sense && destination!=='new')throw Error('저장할 뜻을 선택하세요.');
+    prepareTags(w);
     if(!sense){
-        sense={id:uid(),meaning:row.meaning,pos:row.pos,examples:[],cards:[]};
+        sense={id:uid(),meaning:row.meaning,pos:row.pos,auto:[],examples:[],cards:[]};
         for(const id of detailKeys(w.lang))if(keep.includes(id)&&row[id])sense[id]=row[id];
         w.senses.push(sense);
     }
@@ -80,7 +82,7 @@ export function appendRow(w,row,destination,settings,keep,tags=[]) {
             translation:keep.includes('translation')?row.translation||'':'',literal:keep.includes('literal')?row.literal||'':''});
     }
     const auto=tagKeys.filter(id=>keep.includes(id)).flatMap(id=>row[id]||[]);
-    w.auto=unique([...w.auto,...auto]);
+    sense.auto=unique([...sense.auto,...auto]);
     w.tags=unique([...w.tags,...tags]);
     if(settings.study&&settings.auto)addCards(sense,settings.types);
     return sense;
@@ -94,6 +96,7 @@ export function validateWord(w) {
     if(!validId(w?.id)||!Object.hasOwn(languages,w.lang)||!str(w.term)||!key(w.term)||!list(w.tags)||!list(w.auto)
         ||!Array.isArray(w.senses)||!w.senses.length||!Number.isFinite(w.added)) invalid();
     for(const s of w.senses){
+        if(s?.auto!==undefined&&!list(s.auto))invalid();
         if(!validId(s?.id)||!str(s.meaning)||!key(s.meaning)||!str(s.pos)||!Array.isArray(s.cards)||!Array.isArray(s.examples))invalid();
         for(const ex of s.examples)if(!validId(ex?.id)||![ex.form,ex.sentence,ex.translation,ex.literal,ex.source].every(str))invalid();
         for(const card of s.cards)if(!Object.hasOwn(kinds,card.type)||!Number.isFinite(card.due)||!Number.isFinite(card.interval)

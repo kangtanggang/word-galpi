@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prefs, detect, fieldsFor } from '../src/domain/language.js';
 import { wordKey } from '../src/domain/text.js';
+import { autoTags, matchingSenses, previousTags, prepareTags, renameTag, tagsOf, wordView } from '../src/domain/tags.js';
 import { appendRow, makeWord, validateWord, detailValue, editDetail } from '../src/domain/words.js';
 import { addCards, blank, grade } from '../src/domain/cards.js';
 import { notebook } from '../src/storage/notebook.js';
@@ -519,6 +520,50 @@ test('new meanings are explicit and examples are deduplicated',()=>{
     assert.equal(w.senses.length,1);assert.equal(w.senses[0].examples.length,1);assert.equal(w.senses[0].meaning,'포기하다');
     appendRow(w,{...row,meaning:'그만두다'},'new',prefs(),[]);
     assert.equal(w.senses.length,2);assert.ok(!w.senses[1].nuance);
+});
+test('tag filtering, merging and TSV use one meaning plus common tags',()=>{
+    const w=makeWord({...row,term:'book'});
+    const noun=appendRow(w,{...row,meaning:'책',type:'명사'},'new',prefs(),['type'],['연습']);
+    const verb=appendRow(w,{...row,meaning:'예약하다',type:'동사'},'new',prefs(),['type']);
+    appendRow(w,{...row,exam:['TOEIC']},verb.id,prefs(),['exam']);
+    assert.deepEqual(w.auto,[]);
+    assert.deepEqual(tagsOf(w),['연습','명사','동사','TOEIC']);
+    assert.deepEqual(matchingSenses(w,['명사','TOEIC']),[]);
+    assert.deepEqual(matchingSenses(w,['연습','명사']),[noun]);
+    assert.deepEqual(matchingSenses(w,['연습','TOEIC']),[verb]);
+    const lines=tsv([w],['Meaning','Tags']).trim().split('\n').slice(-2);
+    assert.ok(lines[0].endsWith('책\t연습 명사'));
+    assert.ok(lines[1].endsWith('예약하다\t연습 동사 TOEIC'));
+    renameTag(w,'TOEIC','시험');renameTag(w,'연습','공통');
+    assert.deepEqual(verb.auto,['동사','시험']);assert.deepEqual(w.tags,['공통']);
+    renameTag(w,'동사','');assert.deepEqual(verb.auto,['시험']);
+    assert.deepEqual(restore(JSON.parse(JSON.stringify({format:'galpi-v2',words:[w]})),[]).fresh,[w]);
+    verb.auto=[false];assert.throws(()=>validateWord(w));
+});
+test('a single legacy meaning keeps its tags when a new sense is added',()=>{
+    const w=word(),s=w.senses[0];
+    delete s.auto;w.auto=['A2'];
+    assert.deepEqual(autoTags(w,s),['A2']);assert.deepEqual(previousTags(w),[]);
+    assert.equal(s.auto,undefined);
+    appendRow(w,{...row,level:'B2'},'new',prefs(),['level']);
+    assert.deepEqual(w.senses.map(item=>item.auto),[['A2'],['B2']]);
+    assert.deepEqual(w.auto,[]);
+});
+test('old tags of ambiguous words remain unassigned even after one sense is removed',()=>{
+    const w=word();
+    appendRow(w,row,'new',prefs(),[]);
+    for(const s of w.senses)delete s.auto;
+    w.auto=['명사','TOEIC'];
+    const before=structuredClone(w);
+    assert.deepEqual(matchingSenses(w,['명사']),w.senses);
+    assert.deepEqual(matchingSenses(w,['명사','TOEIC']),[]);
+    assert.doesNotMatch(tsv([w],['Tags']),/TOEIC/);
+    assert.doesNotMatch(tsv([wordView(w,[w.senses[0]])],['Tags']),/TOEIC/);
+    assert.deepEqual(w,before);
+    prepareTags(w);w.senses.pop();
+    assert.deepEqual(previousTags(w),['명사','TOEIC']);
+    assert.deepEqual(autoTags(w,w.senses[0]),[]);
+    assert.deepEqual(restore({format:'galpi-v2',words:[w]},[]).fresh,[w]);
 });
 test('independent cards and noncontiguous blanks',()=>{
     const w=word(),s=w.senses[0];

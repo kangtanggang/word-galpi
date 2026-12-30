@@ -1,19 +1,20 @@
 import { kinds, addCards } from '../domain/cards.js';
-import { normalize, key, unique, splitTags, tagsOf } from '../domain/text.js';
+import { normalize, key, unique, splitTags } from '../domain/text.js';
+import { tagsOf, renameTag } from '../domain/tags.js';
 import { options, check, input } from '../ui/view.js';
 
-export function bulk(a,words,names,cards){
+export function bulk(a,words,names,cards,scope){
     const {show,$,guard}=a;
     const items=cards?Object.values(kinds):names;
     show(`<h2>${cards?'복습 카드 관리':'태그 편집'} <small>${words.length}개 표현</small></h2>
-        <p class="hint">${cards?'동일한 카드는 중복 생성하지 않아요. 빈칸은 원문 표현을 찾을 수 있는 예문마다 만들어요.':'일부에만 있는 태그는 그대로 두면 바뀌지 않아요.'}</p>
+        <p class="hint">${cards?'목록에 표시된 뜻의 카드만 변경해요. 같은 카드는 중복 생성하지 않아요.':'공통 태그만 변경해요. 뜻별 자동 태그는 표현 편집에서 바꿀 수 있어요.'}</p>
         ${cards?'':'<input id="findTag" type="search" placeholder="태그 검색">'}
         <div class="list">${items.map((n,i)=>check('t'+i,n)).join('')}</div>
         ${cards?'':input('newTag','새 태그 · 쉼표로 구분')}<div class="actions">
         ${cards?'<button id="removeCards" class="danger">카드만 삭제</button>':''}<button class="primary" id="apply">${cards?'카드 생성':'적용'}</button></div>`);
     const changes=new Map();
     const counts=new Map();
-    for(const w of words)for(const tag of tagsOf(w))counts.set(tag,(counts.get(tag)||0)+1);
+    for(const w of words)for(const tag of w.tags)counts.set(tag,(counts.get(tag)||0)+1);
     items.forEach((n,i)=>{
         const el=$('#t'+i);
         if(cards){el.checked=a.cfg.types.includes(Object.keys(kinds)[i]);return;}
@@ -31,7 +32,7 @@ export function bulk(a,words,names,cards){
                 const types=Object.keys(kinds).filter((k,i)=>$('#t'+i).checked);
                 if(!types.length)throw Error('카드 유형을 선택하세요.');
                 if(del&&!confirm('선택한 유형의 카드와 복습 기록만 삭제할까요?'))return;
-                for(const w of draft)for(const s of w.senses){
+                for(const w of draft)for(const s of scope(w)){
                     if(!del)count+=addCards(s,types);
                     else{count+=s.cards.filter(c=>types.includes(c.type)).length;s.cards=s.cards.filter(c=>!types.includes(c.type));}
                 }
@@ -40,8 +41,8 @@ export function bulk(a,words,names,cards){
                 for(const w of draft){
                     w.tags=unique([...w.tags,...added]);
                     for(const [name,on] of changes){
-                        if(on){if(!tagsOf(w).includes(name))w.tags.push(name);}
-                        else for(const field of ['tags','auto'])w[field]=w[field].filter(t=>t!==name);
+                        if(on){if(!w.tags.includes(name))w.tags.push(name);}
+                        else w.tags=w.tags.filter(t=>t!==name);
                     }
                 }
             }
@@ -75,10 +76,7 @@ export function manage(a,words,names){
             if(del&&!confirm('이 태그를 삭제할까요?'))return;
             if(old&&old!==name){
                 const changed=structuredClone(words.filter(w=>tagsOf(w).includes(old)));
-                for(const w of changed){
-                    for(const f of ['auto','tags'])w[f]=w[f].filter(t=>t!==old);
-                    if(name&&!tagsOf(w).includes(name))w.tags.push(name);
-                }
+                for(const w of changed)renameTag(w,old,name);
                 await a.db.commit(changed);
             }
             const custom=(cfg.custom||[]).filter(o=>o.name!==old&&o.name!==name);

@@ -100,6 +100,7 @@ export function validateWord(w) {
         if(!validId(s?.id)||!str(s.meaning)||!key(s.meaning)||!str(s.pos)||!Array.isArray(s.cards)||!Array.isArray(s.examples))invalid();
         for(const ex of s.examples)if(!validId(ex?.id)||![ex.form,ex.sentence,ex.translation,ex.literal,ex.source].every(str))invalid();
         for(const card of s.cards)if(!Object.hasOwn(kinds,card.type)||!Number.isFinite(card.due)||!Number.isFinite(card.interval)
+            ||(card.learningMinutes!==undefined&&(![1,6,10].includes(card.learningMinutes)||card.interval!==0||!card.due))
             ||(card.type==='gap'&&!s.examples.some(ex=>ex.id===card.ref&&blank(ex)!==null)))invalid();
         for(const id of [...detailKeys(w.lang),...legacyKeys])if(s[id]!=null&&!str(s[id]))invalid();
     }

@@ -1,11 +1,16 @@
 import { detailValue } from './domain/words.js';
 import { kinds, blank, grade } from './domain/cards.js';
 import { key } from './domain/text.js';
-import { studyPlan } from './domain/study.js';
+import { studyPlan, studySession } from './domain/study.js';
+import { detailKeys } from './domain/language.js';
 import { esc, input, marked, extras } from './ui/view.js';
 
 const grades=['다시','어려움','보통','쉬움'];
-const delay=d=>!d?'10분':d<1?Math.round(d*24)+'시간':Number(d.toFixed(1))+'일';
+function delay(card,score){
+    const {interval,due}=grade(card,score,0);
+    if(!interval)return due/60000+'분';
+    return interval<1?Math.round(interval*24)+'시간':Number(interval.toFixed(1))+'일';
+}
 
 const targets={fresh:'새 카드',review:'복습',retry:'재학습'};
 
@@ -75,37 +80,44 @@ function studyClue(lang,type,sense,ex){
 
 function play(a,queue,typing){
     const {$,show,guard,db}=a;
-    let current=0,done=0;
-    const total=queue.length;
+    const total=queue.length,session=studySession(queue);
     function draw(){
-        if(!queue.length){
+        const {job,done}=session;
+        if(!job){
             show(`<div class="flash"><h2>복습을 마쳤어요</h2><p>${done}장 평가 완료</p></div><div class="actions"><button id="done" class="primary">단어장으로</button></div>`);
             $('#done').onclick=guard(a.library);
             return;
         }
-        current=(current+queue.length)%queue.length;
-        const job=queue[current],w=db.byKey.get(job.word);
+        const w=db.byKey.get(job.word);
         const s=w.senses.find(o=>o.id===job.sense);
-        const c=s.cards.find(c=>c.type===job.type&&c.ref===job.ref);
+        const index=s.cards.findIndex(c=>c.type===job.type&&c.ref===job.ref);
+        const c=s.cards[index];
         const ex=(job.ref?s.examples.find(e=>e.id===job.ref):s.examples[c.seen%s.examples.length]||s.examples[0])||{};
         const gap=c.type==='gap',back=c.type==='back';
         const answer=gap?ex.form:back?w.term:s.meaning;
         const question=gap?blank(ex):back?s.meaning:w.term;
         const lang=` lang="${esc(w.lang)}"`;
+        const reading=s.reading?`<small id="studyReading" lang="${esc(w.lang)}" hidden>${esc(s.reading)}</small>`:'';
+        const details=extras(w.lang,s,undefined,detailKeys(w.lang).filter(id=>id!=='reading'&&id!=='nuance'));
         show(`<div class="bar"><b>${kinds[c.type]}</b><small>${done} / ${total} 완료</small></div>
         <progress value="${done}" max="${total}"></progress>
         <div class="flash"><h1 class="${gap||back?'short':''}"${back?'':lang}>${esc(question)}</h1>
+          ${!back&&!gap?reading:''}
           ${studyClue(w.lang,c.type,s,ex)}
           ${typing?input('typed','내 답'):''}
-          <div id="answer" hidden><hr><h2${gap||back?lang:''}>${esc(answer)}</h2><small>${esc(detailValue(w.lang,s,'pos'))}</small>
+          <div id="answer" hidden><hr><h2${gap||back?lang:''}>${esc(answer)}</h2>
+          ${gap&&w.term!==answer?`<p class="term"${lang}>${esc(w.term)}</p>`:''}
+          ${back||gap?reading:''}
+          <small>${esc(detailValue(w.lang,s,'pos'))}</small>
           <p class="hint" id="comparison"></p>
-          ${gap?`<p class="term"${lang}>${esc(w.term)}</p>`:''}
           ${(gap||back)&&ex.sentence?`<p class="example"${lang}>${marked(ex.sentence,ex.form)}</p>`:''}
-          ${!gap&&!back&&ex.translation?`<p>${esc(ex.translation)}</p>`:''}${extras(w.lang,s)}</div>
+          ${!gap&&!back&&ex.translation?`<p>${esc(ex.translation)}</p>`:''}
+          ${extras(w.lang,s,undefined,['nuance'])}
+          ${details?`<details><summary>상세 정보</summary>${details}</details>`:''}</div>
         </div>
         <div class="bar" id="before"><button id="previous" class="plain">〈 이전</button>
           <button id="reveal" class="primary">정답 확인</button><button id="next" class="plain">다음 〉</button></div>
-        <div class="rating" hidden>${grades.map((v,i)=>`<button id="grade${i}"><small>${delay(grade(c,i).interval)}</small>${v}</button>`).join('')}</div>`);
+        <div class="rating" hidden>${grades.map((v,i)=>`<button id="grade${i}"><small>${delay(c,i)}</small>${v}</button>`).join('')}</div>`);
         const toggle=$('#clueToggle'),clue=$('#clueText');
         if(toggle)toggle.onclick=()=>{
             const reveal=toggle.getAttribute('aria-expanded')!=='true';
@@ -113,7 +125,7 @@ function play(a,queue,typing){
             clue.setAttribute('aria-hidden',String(!reveal));
             toggle.setAttribute('aria-label',reveal?'다시 가리기':toggle.textContent.trim());
         };
-        const move=n=>{current+=n;draw();};
+        const move=n=>{session.move(n);draw();};
         $('#previous').onclick=()=>move(-1);
         $('#next').onclick=()=>move(1);
         let touch;
@@ -124,6 +136,7 @@ function play(a,queue,typing){
             if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(end.clientY-touch.clientY))move(dx<0?1:-1);
         };
         $('#reveal').onclick=()=>{
+            if(reading)$('#studyReading').hidden=false;
             if(toggle){
                 toggle.remove();
                 clue.removeAttribute('aria-hidden');
@@ -138,10 +151,10 @@ function play(a,queue,typing){
         if(typing)$('#typed').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('#reveal').click();};
         grades.forEach((_,i)=>$('#grade'+i).onclick=guard(async()=>{
             const copy=structuredClone(w);
-            const target=copy.senses.find(o=>o.id===s.id).cards.find(o=>o.type===c.type&&o.ref===c.ref);
-            Object.assign(target,grade(c,i),{last:i,seen:(c.seen||0)+1});
+            const target=grade(c,i);
+            copy.senses.find(o=>o.id===s.id).cards[index]=target;
             await db.commit([copy]);
-            queue.splice(current,1);done++;draw();
+            session.rated(target);draw();
         },true));
     }
     draw();

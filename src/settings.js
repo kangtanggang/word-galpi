@@ -1,12 +1,13 @@
 import { profiles } from './analysis/profiles.js';
 import { kinds } from './domain/cards.js';
 import { fontLanguages, fontOptions, fontChoices } from './domain/fonts.js';
+import { themes, themeChoice } from './domain/themes.js';
 import { languages, exams, levels, fieldsFor, tagKeys, modes, ranges } from './domain/language.js';
 import { esc, options, choices, check } from './ui/view.js';
 import { useFont } from './ui/fonts.js';
 
 const instructionLimit=3000;
-const fontSamples={ko:'한동안 더 머무르다',en:'one more glimpse',ja:'気にしないで',zh:'忍不住笑了'};
+const fontSamples={ko:'오래 머무르다',en:'one more glimpse',ja:'気にしないで',zh:'忍不住笑了'};
 const lengthOf=text=>Array.from(text).length;
 const validLimit=(value,min=0)=>value!==''&&Number.isSafeInteger(+value)&&+value>=min;
 
@@ -40,7 +41,8 @@ export function showSettings(a,afterSave){
         <p class="hint">선택한 유형만 복습에 나와요. 자동 생성도 이 선택을 따라요. 기존 카드와 기록은 유지돼요.</p>
         ${check('typing','답 직접 입력란 표시',cfg.typing)}
         </fieldset></details>
-        <details id="fontOpts"><summary>글꼴</summary>
+        <details id="lookOpts"><summary>테마와 글꼴</summary>
+        <label class="themeRow">테마<select id="theme">${options(themes,themeChoice(cfg.theme))}</select></label>
         <p class="hint">한국어 글꼴은 메뉴와 뜻풀이에, 나머지는 표제어와 원문에 적용돼요.</p>
         ${Object.entries(fontLanguages).map(([lang,name])=>`<div class="fontRow"><label for="font-${lang}">${name}</label>
             <span class="fontSample" id="fontSample-${lang}" lang="${lang}">${fontSamples[lang]}</span>
@@ -75,6 +77,7 @@ export function showSettings(a,afterSave){
         field.onchange=preview;
         preview();
     }
+    $('#theme').onchange=e=>{a.dialog.dataset.theme=e.target.value;};
     function limitRange(){
         const min=Math.max(0,+$('#mode').value-1);
         const limit=$('#limit');
@@ -184,6 +187,7 @@ export function showSettings(a,afterSave){
         const types=Object.keys(kinds).filter(k=>$('#card'+k).checked);
         const next={limit:$('#limit').value,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types};
         next.studyLimit=Number($('#studyLimit').value);
+        next.theme=$('#theme').value;
         next.fonts=Object.fromEntries(Object.keys(fontLanguages).map(lang=>[lang,$('#font-'+lang).value]));
         for(const id of ['enabled','study','auto','typing'])next[id]=$('#'+id).checked;
         return next;

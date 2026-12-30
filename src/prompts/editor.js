@@ -39,7 +39,7 @@ export function promptEditor(a, langs, initialLanguage) {
           <label>예문 언어<select id="sampleLang">${options(languages,initialLanguage)}</select></label>
           <pre class="promptPreview" id="sampleText"></pre>
         </details>
-        <p class="hint">설정 저장을 눌러야 변경 사항이 적용돼요. 한국어 설명, 선택 표현 포함과 출력 형식은 항상 유지돼요.</p>`;
+        <p class="hint">설정 저장을 눌러야 변경 사항이 적용돼요. 한국어 설명, 선택한 부분의 어휘 우선 분석과 출력 형식은 항상 유지돼요.</p>`;
 
     function preview(){
         if(!$('#samplePreview').open)return;

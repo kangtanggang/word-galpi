@@ -1,4 +1,5 @@
 # Generated outputs and local tools
+/.claude/
 /dist/
 /node_modules/
 /coverage/

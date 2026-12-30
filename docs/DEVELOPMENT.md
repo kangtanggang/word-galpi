@@ -103,8 +103,8 @@ npm run test:ui
 
 1. 개발용 저장소는 `git clone --branch dev https://github.com/kangtanggang/word-galpi.git`으로 받습니다. 로컬 main이 없으면 `git branch --track main origin/main`으로 연결합니다.
 2. 원격과 로컬 차이를 확인하고 dev에서 개발과 검증을 완료해 커밋합니다. 버전 태그는 검증한 dev 커밋에 붙입니다.
-3. 배포할 때 dev에서 `npm run stage:main`을 실행합니다. 테스트를 통과하면 도구가 dev의 manifest.json, index.js, src, fonts와 글꼴 라이선스로 로컬 main에 새 커밋을 만듭니다. 실행 내용이 같으면 건너뜁니다. 작업 폴더와 기존 이력은 유지합니다.
-4. `git diff --exit-code dev main -- manifest.json index.js src fonts`와 `git ls-tree --name-only main`으로 확인합니다. dev 전체를 main에 병합하지 않습니다. 원격 게시를 요청받은 경우에만 범위에 맞게 푸시합니다. 두 브랜치를 함께 게시할 때는 `git push --atomic -u origin dev main`을 사용합니다.
+3. 배포할 때 dev에서 `npm run stage:main`을 실행합니다. 테스트를 통과하면 도구가 dev의 .gitignore, manifest.json, index.js, src, fonts와 글꼴 라이선스로 로컬 main에 새 커밋을 만듭니다. 내용이 같으면 건너뜁니다. 두 브랜치에 같은 .gitignore를 두어 로컬 도구 설정, 백업과 빌드 결과를 제외합니다.
+4. `git diff --exit-code dev main -- .gitignore manifest.json index.js src fonts`와 `git ls-tree --name-only main`으로 확인합니다. dev 전체를 main에 병합하지 않습니다. 원격 게시를 요청받은 경우에만 범위에 맞게 푸시합니다. dev에 머문 채 `git push --atomic -u origin dev main`으로 두 브랜치를 함께 게시할 수 있습니다.
 
 ## 설치 ZIP과 공개 저장소
 

@@ -16,11 +16,11 @@ import { fontChoices, fontStack } from '../src/domain/fonts.js';
 import { themeChoice } from '../src/domain/themes.js';
 import { settingsFile, promptsFile } from '../src/storage/server-files.js';
 import { parseResults, buildPrompt, analyze } from '../src/analysis/model.js';
-import { recentAnalysis, rememberAnalysis } from '../src/analysis/recent.js';
+import { recentAnalysis, rememberAnalysis, selectedRow } from '../src/analysis/recent.js';
 import { learningInfo } from '../src/analysis/save-options.js';
 import { restore, tsv } from '../src/transfer/formats.js';
 import { sections } from '../src/prompts/defaults.js';
-import { builtIn, original, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
+import { builtIn, original, contextual, addPreset, presetAt, updateSection, importPreset, exportPreset, validateBook } from '../src/prompts/presets.js';
 const row={lang:'en',source:'Kim',term:'give up',form:'gave up',pos:'구동사',meaning:'포기하다',level:'A2',exam:['TOEIC','다른 시험'],sentence:'I gave up today.',translation:'오늘 포기했다.',nuance:'그만두다',synonyms:'quit'};
 const req={lang:'en',focus:'up',profile:'demo',context:row.sentence,scope:row.sentence,mode:1,limit:2,source:'Kim'};
 function word(i=0){
@@ -1065,4 +1065,67 @@ test('POS filters follow edits, retired notes survive JSON restore, old labels d
     assert.deepEqual(w,before);
     editDetail('ja',s,'pos','명사');
     assert.equal(senseFilter({type:['명사']})(w).length,1);
+});
+
+test('context preset keeps IDs, private edits and the selected preset across reload and export',async()=>{
+    const io=mock(),session=await openPreferences(io);
+    const book={active:-2,items:[{name:contextual.name,edits:{}}]};
+    await session.save({...session.cfg,prompts:book});
+    const saved=(await openPreferences(io)).cfg.prompts;
+    assert.equal(presetAt(saved),contextual);
+    assert.equal(presetAt(saved,1).name,contextual.name);
+    assert.throws(()=>updateSection(contextual,'meaning','test'));
+    assert.throws(()=>validateBook({...book,active:-3}));
+    addPreset(saved,contextual,'학습용');
+    const copy=presetAt(saved);
+    updateSection(copy,'nuance','Short personal note');
+    const file=exportPreset(copy);
+    assert.equal(JSON.parse(file).format,'galpi-prompt-v3');
+    const next={active:0,items:[]};
+    importPreset(next,file);
+    const clone=presetAt(validateBook(next));
+    assert.deepEqual(clone,copy);
+    const prompt=buildPrompt(req,{...prefs().langs.en,...clone})[0].content;
+    assert.match(prompt,/Short personal note/);
+    assert.doesNotMatch(prompt,/50–120|80–150/);
+    assert.match(buildPrompt(req,{...prefs().langs.en,...contextual})[0].content,/50–120/);
+});
+test('context field rules are gated by language and requested options',()=>{
+    for(const lang of ['en','ja','zh']){
+        const prompt=analyze=>buildPrompt({...req,lang},{...prefs().langs[lang],...contextual,analyze})[0].content;
+        const minimal=prompt(['reading']);
+        assert.doesNotMatch(minimal,/50–120|another reading|mnemonics|"family"|80–150|Compare 1/);
+        const text=prompt(['nuance','pairs','relations','family','origin','literal']);
+        assert.match(text,/50–120/);
+        assert.match(text,/Never guess/);
+        assert.match(text,/meaningful chunks/);
+        assert.equal(text.includes('another reading'),lang!=='en');
+        assert.equal(text.includes('"family":[]'),lang!=='zh');
+        assert.match(text,/"pairs":\[\],"relations":\[\]/);
+        assert.doesNotMatch(text,/80–150|Compare 1|useful derivatives/);
+    }
+});
+test('context saves only chosen list entries as compatible plain text',()=>{
+    const opts={...contextual,analyze:['pairs','family','relations'],save:['family','relations']};
+    const data={...row,pairs:['one','two','three','four','two'],relations:['유의어 first','반의어 second'],family:['gave','given']};
+    const [parsed]=parseResults(JSON.stringify({items:[data]}),req,opts);
+    const draft=rememberAnalysis([parsed],opts).items[0];
+    assert.deepEqual(parsed.choices.pairs,['one','two','three']);
+    assert.equal(draft.selections.pairs.size,0);
+    assert.equal(draft.selections.family.size,2);
+    draft.selections.relations.delete('유의어 first');
+    draft.selections.family.delete('gave');
+    draft.selections.pairs.add('two');draft.keep.add('pairs');
+    const chosen=selectedRow(parsed,draft);
+    const word=makeWord(parsed);
+    const sense=appendRow(word,chosen,'new',prefs(),[...draft.keep]);
+    assert.equal(sense.pairs,'two');
+    assert.equal(sense.family,'given');
+    assert.equal(sense.relations,'반의어 second');
+    assert.equal(sense.choices,undefined);
+    assert.equal(parsed.pairs,'one / two / three');
+    assert.equal(recentAnalysis().items[0].selections.pairs.size,1);
+    const [flat]=parseResults(JSON.stringify({items:[{...row,pairs:'term / gloss'}]}),req,opts);
+    assert.equal(flat.pairs,'term / gloss');
+    assert.equal(flat.choices,undefined);
 });

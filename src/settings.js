@@ -1,8 +1,9 @@
 import { profiles } from './analysis/profiles.js';
+import { presetAt } from './prompts/presets.js';
 import { kinds } from './domain/cards.js';
 import { fontLanguages, fontOptions, fontChoices } from './domain/fonts.js';
 import { themes, themeChoice } from './domain/themes.js';
-import { languages, exams, levels, fieldsFor, tagKeys, modes, ranges } from './domain/language.js';
+import { languages, exams, levels, analysisFields, tagKeys, modes, ranges } from './domain/language.js';
 import { esc, options, choices, check } from './ui/view.js';
 import { useFont } from './ui/fonts.js';
 
@@ -18,7 +19,7 @@ export function showSettings(a,afterSave){
     const draft=structuredClone(cfg.langs);
     const fonts=fontChoices(cfg.fonts);
     let editor;
-    let current='en';
+    let current='en',base=presetAt(cfg.prompts).base;
     show(`<nav aria-label="설정 메뉴">
         <button id="generalTab" class="active" aria-pressed="true">사용 설정</button>
         <button id="promptTab" aria-pressed="false">프롬프트</button></nav>
@@ -60,7 +61,13 @@ export function showSettings(a,afterSave){
             $(id).setAttribute('aria-pressed',String(active));
         }
     }
-    $('#generalTab').onclick=()=>switchTab(false);
+    $('#generalTab').onclick=()=>{
+        if(editor&&editor.base()!==base){
+            base=editor.base();
+            render();
+        }
+        switchTab(false);
+    };
     $('#promptTab').onclick=guard(async()=>{
         read();
         if(!editor){
@@ -97,7 +104,7 @@ export function showSettings(a,afterSave){
     $('#study').onchange=syncStudy;
     syncStudy();
     function render(){
-        const l=draft[current],fields=fieldsFor(current);
+        const l=draft[current],fields=analysisFields(current,base);
         const keys=Object.keys(fields),activeTags=tagKeys.filter(k=>keys.includes(k));
         const row=(k,label)=>`<div class="prefrow"><span>${label}</span>
           ${['ask','save'].map((col,i)=>`<input type="checkbox" aria-label="${fields[k]} ${i?'저장':'분석'}" id="${col}-${k}" ${l[i?'save':'analyze'].includes(k)?'checked':''}>`).join('')}</div>`;
@@ -178,8 +185,10 @@ export function showSettings(a,afterSave){
         syncTags();
     }
     function read(){
-        const keys=Object.keys(fieldsFor(current));
-        draft[current]={level:$('#level').value,analyze:keys.filter(k=>$('#ask-'+k).checked),save:keys.filter(k=>$('#save-'+k).checked),
+        const keys=Object.keys(analysisFields(current,base));
+        // A hidden option may still be enabled for one-off use of an older preset.
+        const selected=(col,previous)=>[...keys.filter(k=>$('#'+col+'-'+k).checked),...previous.filter(k=>!keys.includes(k))];
+        draft[current]={level:$('#level').value,analyze:selected('ask',draft[current].analyze),save:selected('save',draft[current].save),
             exams:exams[current].filter((_,i)=>$('#exam'+i).checked),prompt:$('#instructions').value};
     }
     $('#lang').onchange=()=>{read();current=$('#lang').value;render();};

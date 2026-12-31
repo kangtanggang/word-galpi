@@ -98,7 +98,7 @@ function play(a,queue,typing){
         const question=gap?blank(ex):back?s.meaning:w.term;
         const lang=` lang="${esc(w.lang)}"`;
         const reading=s.reading?`<small id="studyReading" lang="${esc(w.lang)}" hidden>${esc(s.reading)}</small>`:'';
-        const details=extras(w.lang,s,undefined,detailKeys(w.lang).filter(id=>id!=='reading'&&id!=='nuance'));
+        const details=extras(w.lang,s,{keys:detailKeys(w.lang).filter(id=>id!=='reading'&&id!=='nuance')});
         show(`<div class="bar"><b>${kinds[c.type]}</b><small>${done} / ${total} 완료</small></div>
         <progress value="${done}" max="${total}"></progress>
         <div class="flash"><h1 class="${gap||back?'short':''}"${back?'':lang}>${esc(question)}</h1>
@@ -112,7 +112,7 @@ function play(a,queue,typing){
           <p class="hint" id="comparison"></p>
           ${(gap||back)&&ex.sentence?`<p class="example"${lang}>${marked(ex.sentence,ex.form)}</p>`:''}
           ${!gap&&!back&&ex.translation?`<p>${esc(ex.translation)}</p>`:''}
-          ${extras(w.lang,s,undefined,['nuance'])}
+          ${extras(w.lang,s,{keys:['nuance']})}
           ${details?`<details><summary>상세 정보</summary>${details}</details>`:''}</div>
         </div>
         <div class="bar" id="before"><button id="previous" class="plain">〈 이전</button>

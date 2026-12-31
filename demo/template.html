@@ -106,8 +106,13 @@ const SillyTavern={getContext:()=>({extensionSettings,chat:[{name:samples[curren
         }
         const sample=context.includes('breath')?['','Mira','She tried to catch her breath.','그녀는 숨을 고르려 했다.',[["catch one's breath",'catch her breath','관용구','숨을 고르다','','catch your breath는 호흡을 되찾는 순간을, breathe는 숨을 쉬는 동작을 가리켜요.','B1']]]:samples[current];
         const example=[...chineseExamples,traditionalExample].find(s=>context.includes(s[2].replace(/<\/?em>/g,'')))||sample;
+        const contextual=messages[0].content.includes('"pairs":[]');
         const entries=example[4].map(([term,form,pos,meaning,reading,nuance,level])=>({term,form,pos,meaning,reading,nuance,level,
-            ...(term==='linger'?{relations:'유의어 stay — 머무르다. 시간적 여운이 적다',pairs:'linger in the doorway — 문간에서 발길을 떼지 못하다 / linger a little longer — 조금 더 머무르다',family:'lingerer (명사) 오래 머무르는 사람'}:{}),
+            ...(term==='linger'?contextual?{
+                nuance:'떠날 법한 시점이 지나도 그 자리에 조금 더 머무는 느낌이에요. 문맥에 따라 미련을 암시하기도 해요.',
+                relations:['유의어 stay · 머무르다 — 얼마나 오래인지는 드러나지 않음','유의어 remain · 남아 있다 — 상태가 이어진다는 점에 초점'],
+                pairs:['linger in the doorway · 문간에서 한동안 머물다','linger over dinner · 저녁 식사를 느긋하게 즐기다','a lingering doubt · 쉽게 가시지 않는 의심']
+            }:{relations:'유의어 stay — 머무르다. 시간적 여운이 적다',pairs:'linger in the doorway — 문간에서 발길을 떼지 못하다 / linger a little longer — 조금 더 머무르다',family:'lingerer (명사) 오래 머무르는 사람'}:{}),
             ...(term==='glimpse'?{pairs:'catch a glimpse of — 잠깐 보다'}:{}),
             literal:term==='linger'?'He(그는) / lingered by the window(창가에 한동안 머물렀다) / hoping for one more glimpse of her(그녀를 한 번 더 보길 바라며)':'',translation:example[3],usage:term==='linger'?['문어']:[],variants:term==='问'?'問':term==='問'?'问':'',sentence:example[2].replace(/<\/?em>/g,''),primary:form.toLowerCase().includes(focus.toLowerCase())||focus.includes(form)}));
         if(!entries.some(e=>e.primary))throw Error('체험판에서는 밑줄 친 예시 표현만 선택해 주세요.');

@@ -17,12 +17,11 @@ export function marked(sentence,form){
     }
     return out+esc(sentence.slice(pos));
 }
-export function extras(lang,data,action=()=>'',keys=detailKeys(lang)){
-    const fields=detailFields(lang);
+export function extras(lang,data,{action=()=>'',keys=detailKeys(lang),renderValue=esc,fields=detailFields(lang)}={}){
     return keys.map(id=>{
         const value=detailValue(lang,data,id);
         if(id==='variants'&&value)return `<div class="fact"><b>다른 표기</b> <span lang="zh">${esc(value)}</span></div>`;
-        return value?`<div class="fact"><div class="bar"><b>${fields[id]}</b>${action(id)}</div>${esc(value)}</div>`:'';
+        return value?`<div class="fact"><div class="bar"><b>${fields[id]}</b>${action(id)}</div>${renderValue(value,id)}</div>`:'';
     }).join('');
 }
 export function exampleHTML(lang,ex,action=()=>''){

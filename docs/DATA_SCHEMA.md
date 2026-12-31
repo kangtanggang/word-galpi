@@ -1,6 +1,6 @@
 # 데이터 명세 · galpi-v2
 
-제품 버전은 1.14.1이다. 백업과 서버 파일의 v2는 저장 형식 번호이며 제품 버전과 독립적으로 유지한다.
+제품 버전은 1.15.0이다. 백업과 서버 파일의 v2는 저장 형식 번호이며 제품 버전과 독립적으로 유지한다.
 
 ## 저장 위치
 
@@ -30,9 +30,9 @@
 
 ## 프롬프트 프리셋
 
-`Galpi_prompts.json`에서 0은 현재판, -1은 기존판, 1부터는 사용자 프리셋이다. 설정이 없으면 현재판을 쓴다. 언어별 추가 지시문은 `Galpi_settings.json`의 `settings.langs[언어].prompt`에 둔다.
+`Galpi_prompts.json`에서 0은 언어별 맞춤(기본값), -1은 공통형, -2는 문맥 중심, 1부터는 사용자 프리셋이다. 언어별 추가 지시문은 `Galpi_settings.json`의 `settings.langs[언어].prompt`에 둔다.
 
-현재판 기반 프리셋의 JSON 형식은 `galpi-prompt-v1`이다. 기존판을 복제한 경우에만 `base: "original"`을 추가하고 `galpi-prompt-v2`로 내보낸다. 두 형식 모두 이름과 수정한 항목의 `text`, 기본값 개정 번호 `revision`을 담은 `edits`를 보관한다. 수정하지 않은 항목은 각 원본의 기본값을 따른다. 단어장 백업에는 프리셋이 들어가지 않는다.
+언어별 맞춤은 `galpi-prompt-v1`, 공통형은 `base: "original"`과 `galpi-prompt-v2`, 문맥 중심은 `base: "context"`와 `galpi-prompt-v3`로 내보낸다. 세 형식 모두 이름과 수정한 항목의 `text`, 기본값 개정 번호 `revision`을 담은 `edits`를 보관한다. 수정하지 않은 항목은 각 원본의 기본값을 따른다. NaN
 
 ## 백업 한 건의 예시
 

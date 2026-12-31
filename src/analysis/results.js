@@ -1,3 +1,4 @@
+import { selectedRow } from './recent.js';
 import { learningInfo, bindSaveOptions } from './save-options.js';
 import { savedSpellings } from '../domain/chinese.js';
 import { wordKey, unique, splitTags } from '../domain/text.js';
@@ -88,7 +89,7 @@ export async function results(a,session){
         if(!ids.length)throw Error('저장할 표현을 선택하세요.');
         const common=unique([...selected,...splitTags($('#tags').value)]);
         const changes=ids.map(i=>{
-            const r=rows[i],old=existing[i],dest=old?items[i].destination:'new';
+            const r=selectedRow(rows[i],items[i]),old=existing[i],dest=old?items[i].destination:'new';
             if(!dest)throw Error(r.term+'의 저장 위치를 선택하세요.');
             const w=old?structuredClone(old):makeWord(r);
             appendRow(w,r,dest,cfg,[...items[i].keep],common);

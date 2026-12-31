@@ -1,3 +1,4 @@
+import { contextText } from './context.js';
 import { languages } from '../domain/language.js';
 
 // Increase the section revision when its default wording changes.
@@ -56,11 +57,15 @@ const originalText = {
 const originalSections = Object.fromEntries(Object.entries(sections).map(([id,section]) =>
     [id,{...section,revision:1,text:originalText[id] ?? ''}]));
 
+const contextSections = Object.fromEntries(Object.entries(sections).map(([id,section]) =>
+    [id,{...section,revision:1,text:contextText[id] ?? ''}]));
+
 export function sectionsFor(base) {
+    if(base==='context')return contextSections;
     return base==='original' ? originalSections : sections;
 }
 
-// Shared output contract for both presets. Saved custom sections stay intact.
+// Shared output contract across presets. Saved custom sections stay intact.
 export function unitRules(lang,focusSentence,translated=false){
     const examples={
         zh:'In 我问哥哥几点出发。 focus 问哥 → 问 and 哥哥, never 问哥 or 问哥哥. Do not attach a name or kinship term to a preceding verb. In 他有点吃醋了。 focus 醋 → 吃醋 (질투하다), 醋 (식초), 吃 (먹다). For vinegar in food do not infer jealousy. Keep 计算机 intact. Recognize 成语 and conventional combinations like 打电话.',

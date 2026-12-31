@@ -1,9 +1,9 @@
-import { profiles } from './analysis/profiles.js';
+import { profiles, defaultMaxTokens } from './analysis/profiles.js';
 import { presetAt } from './prompts/presets.js';
 import { kinds } from './domain/cards.js';
 import { fontLanguages, fontOptions, fontChoices } from './domain/fonts.js';
 import { themes, themeChoice } from './domain/themes.js';
-import { languages, exams, levels, analysisFields, tagKeys, modes, ranges } from './domain/language.js';
+import { languages, exams, levels, analysisFields, tagKeys, modes, ranges, maxRetries } from './domain/language.js';
 import { esc, options, choices, check } from './ui/view.js';
 import { useFont } from './ui/fonts.js';
 
@@ -50,9 +50,21 @@ export function showSettings(a,afterSave){
         <section id="generalPanel">
         ${check('enabled','채팅에서 선택한 글에 갈피 버튼 표시',cfg.enabled)}
         <label>기본 연결 프로필<select id="profile"><option value="">현재 선택된 프로필</option>${missingProfile?`<option selected value="${esc(cfg.profile)}">이 기기에 없는 프로필</option>`:''}${options(Object.fromEntries(ps.map(p=>[p.id,p.name])),cfg.profile)}</select></label>
+        <fieldset id="requestOptions">
+            <legend>AI 요청 설정</legend>
+            <div class="row">
+                ${check('reasoning','추론 사용',cfg.reasoning,'aria-describedby="reasoningHint"')}
+                <small id="reasoningHint">일부 모델은 추론을 끌 수 없어요.</small>
+            </div>
+            <div class="two">
+                <label>최대 출력 토큰<input id="maxTokens" type="text" inputmode="numeric" aria-label="최대 출력 토큰" aria-describedby="tokenHint"><small id="tokenHint">비우면 기본값 복원</small></label>
+                <label>자동 재시도<select id="retries" aria-label="자동 재시도" aria-describedby="retryHint">${options(Array.from({length:maxRetries+1},(_,i)=>i+'회'),cfg.retries)}</select><small id="retryHint">추가 비용 발생 가능</small></label>
+            </div>
+        </fieldset>
         <div class="two"><label>분석 범위<select id="mode">${options(modes,cfg.mode)}</select></label>
         <label>참고 문맥<select id="range">${options(ranges,cfg.range)}</select></label></div>
-        <label>추가 추천 개수 · <span id="limitHint"></span><input type="number" min="0" step="1" id="limit" value="${esc(cfg.limit)}"></label>
+        <label class="limitRow"><span>추가 추천 개수 <small id="limitHint"></small></span>
+            <input type="number" min="0" step="1" id="limit" value="${esc(cfg.limit)}" aria-label="추가 추천 개수" aria-describedby="limitHint"></label>
         <details open><summary>언어별 분석 설정</summary>
         <div class="two"><label>언어<select id="lang">${options(languages,'en')}</select></label><label>내 어휘력<select id="level"></select></label></div>
         <p class="hint">직접 고른 표현은 항상 포함해요. 그 외에는 내 수준보다 어려운 표현을 추천해요.</p>
@@ -109,12 +121,28 @@ export function showSettings(a,afterSave){
         preview();
     }
     $('#theme').onchange=e=>{a.dialog.dataset.theme=e.target.value;};
+    const tokenField=$('#maxTokens');
+    // Keep an explicit number fixed when the scope or recommendation count changes.
+    let customTokens=cfg.maxTokens>0;
+    function showDefaultTokens(){
+        if(customTokens)return;
+        const count=$('#limit').value;
+        tokenField.value=defaultMaxTokens(+$('#mode').value,validLimit(count)?+count:cfg.limit);
+    }
+    tokenField.value=cfg.maxTokens||'';
+    tokenField.oninput=()=>{
+        customTokens=tokenField.value.trim()!=='';
+        tokenField.removeAttribute('aria-invalid');
+    };
+    tokenField.onblur=showDefaultTokens;
+    $('#limit').oninput=showDefaultTokens;
     function limitRange(){
         const min=Math.max(0,+$('#mode').value-1);
         const limit=$('#limit');
         limit.disabled=$('#mode').value==='0';
         $('#limitHint').textContent=limit.disabled?'문장·문단 분석에서 사용':'0은 제한 없음';
         if(limit.disabled&&!validLimit(limit.value))limit.value=cfg.limit;
+        showDefaultTokens();
         for(const item of $('#range').options)item.disabled=+item.value<min;
         if(+$('#range').value<min)$('#range').value=min;
     }
@@ -220,10 +248,12 @@ export function showSettings(a,afterSave){
     function controls(){
         const types=Object.keys(kinds).filter(k=>$('#card'+k).checked);
         const next={limit:$('#limit').value,profile:$('#profile').value,mode:+$('#mode').value,range:+$('#range').value,types};
+        next.retries=+$('#retries').value;
+        next.maxTokens=customTokens?tokenField.value.trim():'';
         next.studyLimit=Number($('#studyLimit').value);
         next.theme=$('#theme').value;
         next.fonts=Object.fromEntries(Object.keys(fontLanguages).map(lang=>[lang,$('#font-'+lang).value]));
-        for(const id of ['enabled','study','auto','typing'])next[id]=$('#'+id).checked;
+        for(const id of ['enabled','reasoning','study','auto','typing'])next[id]=$('#'+id).checked;
         return next;
     }
     // Compare only on exit. Language and tab switches can reorder the same choices.
@@ -244,6 +274,13 @@ export function showSettings(a,afterSave){
         const values=controls();
         const limit=Number(values.limit);
         if(!validLimit(values.limit))throw Error('추천 개수는 0 이상의 정수로 지정하세요.');
+        if(values.maxTokens&&(!/^\d+$/.test(values.maxTokens)||!validLimit(values.maxTokens,1))){
+            switchTab(false);
+            tokenField.setAttribute('aria-invalid','true');
+            tokenField.focus();
+            throw Error('최대 출력 토큰은 1 이상의 정수로 입력하세요.');
+        }
+        values.maxTokens=Number(values.maxTokens);
         const invalidCount=!validLimit(values.studyLimit,1);
         if(invalidCount||(values.study&&!values.types.length)){
             switchTab(false);

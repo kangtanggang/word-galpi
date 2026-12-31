@@ -64,6 +64,11 @@ label input,label textarea{margin-top:1px;font-weight:400;color:var(--ink)}
 #ai{font-size:14px}
 .hint,.status{margin-top:7px}
 .status:empty{display:none}
+.status.error:has(.errorInfo){position:static;max-height:45dvh;overflow:auto}
+.status .errorInfo{color:var(--muted);margin:8px 0 0}
+.status .errorInfo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:8px 0 0}
+.status .errorInfo dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.status button.plain{margin-left:8px;min-height:32px;font-size:13px}
 .error,.danger{color:var(--danger)}
 .wide{width:100%}
 nav{margin:13px 0 8px;gap:4px;border-bottom:1px solid var(--line)}
@@ -211,6 +216,16 @@ button.tag{border:1px solid var(--line);margin:0}
 .studyTargets [aria-pressed=true] span::before{content:'✓';margin-right:4px}
 .studyTargets button:disabled,#start:disabled{cursor:default}
 #studyFields{border:0;padding:0;margin:0;min-width:0}
+#requestOptions{min-width:0;margin:14px 0 0;padding:0 12px 11px;border:1px solid var(--line);border-radius:4px}
+#requestOptions legend{padding:0 6px;font-weight:600;color:var(--ink);font-size:14px}
+#requestOptions .check{flex:none}
+#requestOptions small{font-size:12px}
+#requestOptions .two label{margin-top:3px}
+#requestOptions .two :is(input,select){height:38px;margin:3px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:4px}
+.limitRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.limitRow span{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px}
+.limitRow small{font-size:12px}
+#limit{width:24%;min-width:60px;text-align:center}
 #studyFields:disabled,#limit:disabled{opacity:.55}
 #studyFields:disabled .check,#studyFields input:disabled,#limit:disabled{cursor:not-allowed}
 #instructions[aria-invalid=true]{border-color:currentColor}

@@ -49,8 +49,10 @@ export function selectUnits(candidates,{text,focus,scope,limit,levels,level,sour
         return true;
     });
     const direct=valid.filter(item=>item.direct);
-    if(translated&&!direct.length)throw Error('번역문에 대응하는 원문 표현을 찾지 못했어요. 선택한 부분과 원문 범위를 확인해 주세요.');
-    if(!direct.length)throw Error('선택한 부분과 겹치는 원문 표현을 찾지 못했어요. 범위와 모델 응답을 확인해 주세요.');
+    if(!direct.length){
+        const message=translated?'번역문에 대응하는 원문 표현을 찾지 못했어요. 선택한 부분과 원문 범위를 확인해 주세요.':'선택한 부분과 겹치는 원문 표현을 찾지 못했어요. 범위와 모델 응답을 확인해 주세요.';
+        throw Object.assign(Error(message),{code:'noMatch'});
+    }
     const selected=[],components=[],suggestions=[];
     for(const item of valid){
         const {row,parts}=item;

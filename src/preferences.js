@@ -1,4 +1,4 @@
-import { prefs, languages, libraryView } from './domain/language.js';
+import { prefs, languages, libraryView, maxRetries } from './domain/language.js';
 import { fontChoices } from './domain/fonts.js';
 import { themeChoice } from './domain/themes.js';
 import { kinds } from './domain/cards.js';
@@ -20,6 +20,8 @@ function settings(input){
         if(key!=='langs')data[key]=cfg[key];
     }
     if(![0,1,2].includes(cfg.mode)||![0,1,2].includes(cfg.range)
+        ||!Number.isSafeInteger(cfg.retries)||cfg.retries<0||cfg.retries>maxRetries
+        ||!Number.isSafeInteger(cfg.maxTokens)||cfg.maxTokens<0
         ||!Number.isSafeInteger(cfg.limit)||cfg.limit<0||!list(cfg.types)
         ||!Number.isSafeInteger(cfg.studyLimit)||cfg.studyLimit<1
         ||cfg.types.some(k=>!Object.hasOwn(kinds,k)))invalid();

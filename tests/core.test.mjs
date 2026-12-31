@@ -1,3 +1,4 @@
+import { failure, requestFailure, withRetries } from '../src/analysis/failures.js';
 import { trimExcerpt } from '../src/domain/quotation.js';
 import { otherSpelling, savedSpellings } from '../src/domain/chinese.js';
 import test from 'node:test';
@@ -129,6 +130,155 @@ test('plus controls only appear for analysis-only fields, independently of draft
 });
 test('language detection',()=>{
     assert.equal(detect('今日はいい天気'),'ja');assert.equal(detect('天氣很好'),'zh');assert.equal(detect('go home'),'en');
+});
+test('reasoning defaults on for new and existing files, and false persists without changing the profile',async()=>{
+    const io=mock();
+    const first=await openPreferences(io);
+    assert.equal(first.cfg.reasoning,true);
+    await first.save({...first.cfg,profile:'analysis'});
+    delete io.data.get(settingsFile).settings.reasoning;
+    io.writes.length=0;
+    const previous=await openPreferences(io);
+    assert.equal(previous.cfg.reasoning,true);
+    assert.deepEqual(io.writes,[]);
+    await previous.save({...previous.cfg,reasoning:false});
+    assert.deepEqual(io.writes,[settingsFile]);
+    const reopened=await openPreferences(io);
+    assert.equal(reopened.cfg.reasoning,false);
+    assert.equal(reopened.cfg.profile,'analysis');
+});
+test('automatic retry starts at zero, persists only in Galpi and rejects invalid counts',async()=>{
+    const io=mock();
+    const session=await openPreferences(io);
+    assert.equal(session.cfg.retries,0);
+    await session.save({...session.cfg,retries:2});
+    assert.equal((await openPreferences(io)).cfg.retries,2);
+    for(const retries of [-1,0.5,6,'1'])await assert.rejects(session.save({...session.cfg,retries}),/설정 형식/);
+    delete io.data.get(settingsFile).settings.retries;
+    assert.equal((await openPreferences(io)).cfg.retries,0);
+});
+test('provider failures use safe categories and inspect wrapped causes without exposing payloads',()=>{
+    for(const [input,code,retryable] of [
+        ['HTTP 401','auth',false],['HTTP 403','auth',false],['HTTP 402','credit',false],
+        ['HTTP 429 insufficient_quota','credit',false],['429 Too Many Requests','rate',false],
+        ['context_length_exceeded','context',false],['HTTP 404','model',false],
+        ['HTTP 400 timeout','unknown',false],['API request failed','unknown',false],
+        ['Failed to fetch','network',true],['HTTP 503','busy',true],['TimeoutError','timeout',true],
+    ]){
+        const error=requestFailure(new Error('API request failed',{cause:new Error(input+' private-sample')}));
+        assert.equal(error.code,code,input);
+        assert.equal(error.retryable,retryable);
+        assert.doesNotMatch(error.message+JSON.stringify(error),/private-sample/);
+    }
+});
+test('response failures distinguish confirmed exhaustion from empty, filtered and malformed replies',async()=>{
+    const opts=prefs().langs.en;
+    const usage={completion_tokens:3200,completion_tokens_details:{reasoning_tokens:3200}};
+    let raw,requests=0;
+    const ctx={ConnectionManagerRequestService:{getSupportedProfiles:()=>[{id:'demo',model:'Example'}],
+        sendRequest:async(id,messages,tokens,options)=>{requests++;assert.equal(options.extractData,false);return raw;}}};
+    for(const [response,code] of [
+        [{choices:[{finish_reason:'length',message:{content:''}}],usage},'thinking'],
+        [{choices:[{finish_reason:'length',message:{content:'{"items":'}}]},'length'],
+        [{stop_reason:'max_tokens',content:''},'length'],
+        [{choices:[{finish_reason:'content_filter',message:{content:''}}]},'blocked'],
+        [{choices:[{message:{content:null,reasoning_content:'private-sample'}}]},'noAnswer'],
+        [{content:'<think>private-sample</think>'},'noAnswer'],
+        [{content:''},'empty'],[{content:'private-sample'},'format'],[{content:'{"items":[]}'},'match'],
+    ]){
+        raw=response;
+        const before=requests;
+        await assert.rejects(analyze(ctx,{...req,retries:code==='empty'?0:3},opts,new AbortController().signal),e=>{
+            assert.equal(e.code,code);
+            assert.equal(e.attempts,1);
+            assert.equal(e.details.tokens,3200);
+            assert.equal(e.details.model,'Example');
+            if(code==='thinking')assert.equal(e.details.reasoning,3200);
+            assert.doesNotMatch(JSON.stringify(e),/private-sample/);
+            return true;
+        });
+        assert.equal(requests,before+1);
+    }
+    raw={choices:[{finish_reason:'stop',message:{content:JSON.stringify({items:[{...row,primary:true}]})}}]};
+    const rows=await analyze(ctx,req,opts,new AbortController().signal);
+    assert.equal(rows[0].term,row.term);
+});
+test('retry budget counts additional requests only, waits longer and stops on success or terminal error',async()=>{
+    const signal=new AbortController().signal;
+    let calls=0;
+    const waits=[];
+    const wait=async ms=>waits.push(ms);
+    const run=async()=>{if(++calls<3)throw failure('busy');return 'ok';};
+    assert.equal(await withRetries(run,5,signal,null,wait),'ok');
+    assert.equal(calls,3);
+    assert.deepEqual(waits,[2000,4000]);
+    await assert.rejects(withRetries(async()=>{throw failure('network');},2,signal,null,wait),{attempts:3});
+    await assert.rejects(withRetries(async()=>{throw failure('auth');},5,signal,null,wait),{attempts:1});
+    await assert.rejects(withRetries(async()=>{throw failure('empty');},0,signal,null,wait),{attempts:1});
+});
+test('aborting the wait prevents every remaining request',async()=>{
+    let calls=0;
+    const controller=new AbortController();
+    const pending=withRetries(async()=>{calls++;throw failure('network');},3,controller.signal,()=>queueMicrotask(()=>controller.abort()));
+    await assert.rejects(pending,{name:'AbortError'});
+    assert.equal(calls,1);
+});
+test('output budgets preserve defaults and honor a fixed positive limit across scopes',async()=>{
+    const io=mock();
+    const original=await openPreferences(io);
+    await original.save({...original.cfg,profile:'demo'});
+    delete io.data.get(settingsFile).settings.maxTokens;
+    const session=await openPreferences(io);
+    assert.equal(session.cfg.maxTokens,0);
+    await session.save({...session.cfg,maxTokens:16384});
+    const {cfg}=await openPreferences(io);
+    assert.equal(cfg.maxTokens,16384);
+    for(const invalid of [-1,1.5,Number.MAX_SAFE_INTEGER+1,'100']){
+        await assert.rejects(session.save({...cfg,maxTokens:invalid}),/설정 형식/);
+    }
+    const budgets=[];
+    const ctx={ConnectionManagerRequestService:{
+        getSupportedProfiles:()=>[{id:'demo'}],
+        sendRequest:async(id,messages,tokens)=>{
+            budgets.push(tokens);
+            return {content:JSON.stringify({items:[{...row,primary:true}]})};
+        }
+    }};
+    for(const [mode,limit,maxTokens] of [[0,10,0],[1,10,0],[2,0,0],[2,100,0],[0,10,cfg.maxTokens],[2,100,512]]){
+        await analyze(ctx,{...req,mode,limit,maxTokens},cfg.langs.en,new AbortController().signal);
+    }
+    assert.deepEqual(budgets,[3200,6500,11500,12000,16384,512]);
+});
+test('reasoning overrides apply to one request without inheriting the preset or changing the chat',async()=>{
+    const opts=prefs().langs.en;
+    const chat=Object.freeze({include_reasoning:false,reasoning_effort:'high',temperature:0.4});
+    const profile=Object.freeze({id:'demo',api:'analysis',preset:'chat'});
+    let calls=0;
+    const ctx={ConnectionManagerRequestService:{
+        getSupportedProfiles:()=>[profile],
+        sendRequest:async(id,messages,tokens,options,overrides)=>{
+            calls++;
+            assert.equal(id,profile.id);
+            assert.equal(options.includePreset,true);
+            assert.equal(tokens,3200);
+            assert.deepEqual(messages,buildPrompt(req,opts));
+            assert.deepEqual({...chat,...overrides},{...chat,...expected});
+            return {content:JSON.stringify({items:[{...row,primary:true}]})};
+        }
+    }};
+    let expected;
+    for(const [source,on,off] of [['deepseek',null,null],['zai',null,null],['custom',null,null],
+        ['makersuite','auto','min'],['vertexai','auto','min'],['claude','low',null],['openrouter',null,'none']]){
+        ctx.CONNECT_API_MAP={analysis:{selected:'openai',source}};
+        for(const reasoning of [undefined,false,true]){
+            expected={include_reasoning:reasoning!==false,reasoning_effort:reasoning===false?off:on};
+            await analyze(ctx,{...req,reasoning},opts,new AbortController().signal);
+        }
+    }
+    ctx.CONNECT_API_MAP.analysis={selected:'textgenerationwebui'};
+    expected={};
+    await analyze(ctx,req,opts,new AbortController().signal);
+    assert.equal(calls,22);
 });
 test('preferences migrate once, preserving the old record and isolating prompt data',async()=>{
     const io=mock();

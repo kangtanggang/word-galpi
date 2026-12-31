@@ -8,6 +8,14 @@ const base = `
 dialog,.chip,.notice{font:15px/1.5 var(--font-ko,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif);color:var(--text);letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
 dialog{background:var(--paper);border:0;color-scheme:light;width:min(486px,96vw);max-width:100%;max-height:94vh;max-height:94dvh;border-radius:5px;padding:0;overflow:auto;overscroll-behavior:contain;box-shadow:0 16px 55px #191b3040;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 dialog::backdrop{background:#131c3860;backdrop-filter:blur(3px)}
+#leaveSettings{margin:auto;width:min(374px,calc(100vw - 32px));padding:22px 22px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card,var(--paper))}
+#leaveSettings::backdrop{background:#10182766;backdrop-filter:blur(1px)}
+#leaveSettings h2{color:var(--ink);font-size:18px}
+#leaveText{font-size:14px;color:var(--muted);margin:6px 0 19px}
+#leaveSettings form{display:grid;grid-template-columns:1fr 1.45fr;gap:5px 9px}
+#leaveSettings button{font-size:14px;padding:8px 5px}
+#leaveSettings .danger{grid-column:1/-1}
+@media(max-width:340px){#leaveSettings form{grid-template-columns:1fr}}
 header,.row,.actions,nav,.bar{display:flex;align-items:center;gap:9px}
 header{padding:14px 19px 8px 24px;justify-content:space-between}
 header strong{font-size:20px;letter-spacing:-.07em}
@@ -119,12 +127,28 @@ details>summary{font-weight:600;color:var(--ink)}
 .result>input{position:absolute;left:0;top:19px}
 .result details{margin:0}
 .result summary{font-weight:400}
-.result .addInfo{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-width:60px;min-height:36px;margin:-6px 0;cursor:pointer;touch-action:manipulation;font-size:13px;font-weight:500;color:var(--muted)}
-.result .addInfo input{width:16px;height:16px}
+.result details[open] .resultLevel{display:none}
+.result .resultTag{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:36px}
+.result .saveLegend{display:none}
+.result details[open] .saveLegend{display:flex;float:right;align-items:center;gap:4px;margin-right:13px;color:var(--muted);font-size:13px;font-weight:500;line-height:inherit}
+.result .saveIcon{width:19px;height:19px;color:var(--rule);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.result .saveLegend .saveIcon{width:16px;height:16px}
+.result .saveIcon :is(.tick,.some),.result .addInfo input:is(:checked,:indeterminate)+.saveIcon .plus{display:none}
+.result .addInfo input:checked+.saveIcon .tick,.result .addInfo input:indeterminate+.saveIcon .some{display:block;stroke-width:2.4}
+.result .addInfo input:is(:checked,:indeterminate)+.saveIcon{color:var(--ink)}
+.result .addInfo input:focus-visible+.saveIcon{outline:2px solid var(--ink);outline-offset:2px}
+.result [data-save-title].highlighted{color:var(--ink);background:linear-gradient(-1deg,transparent 5%,var(--strokeNote,#ffe378aa) 9% 40%,transparent 44%);padding-inline:2px;margin-inline:-2px}
+@media(prefers-color-scheme:dark){.result{--strokeNote:#e6bb475c}}
+[data-theme=night] .result{--strokeNote:#e6bb475c}
+.result .addInfo{display:inline-flex;align-items:center;justify-content:center;position:relative;min-width:38px;min-height:36px;margin:-6px 3px -6px 5px;cursor:pointer;touch-action:manipulation}
+.result .addInfo input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.result details.keepMenu{margin-top:13px}
+.result details.keepMenu summary{font-size:14px;padding:6px 0}
+.result details.keepMenu .check{margin-block:0;min-height:38px}
 .result .addInfo:has(input:disabled),.result .check:has(input:disabled){opacity:.52;cursor:default}
 .result input:disabled{cursor:default}
 .result .excerpt p{display:flow-root}
-.result .excerpt .addInfo{float:right;margin-left:8px}
+.result .excerpt .addInfo{float:right;margin-right:calc(3px - var(--result-inset,13px))}
 .term{font-weight:bold}
 .definition{display:block;font-size:15px;margin-top:4px}
 .fact,.excerpt{font-size:14px;line-height:1.65;margin:10px 0;text-align:left}

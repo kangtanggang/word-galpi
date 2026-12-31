@@ -32,9 +32,15 @@ try{
     const group=loc('.result').first().locator('[data-field="pairs"]');
     await parts.waitFor();
     assert.equal(await parts.isChecked(),false);
+    const highlighted=id=>loc('.result').first().locator('[data-save-title="'+id+'"]').evaluate(el=>getComputedStyle(el).backgroundImage!=='none');
+    assert.equal(await highlighted('pairs'),false);
     await group.check();
+    assert.equal(await highlighted('pairs'),true);
     await parts.uncheck();
     assert.ok(await group.evaluate(el=>el.indeterminate));
+    assert.equal(await highlighted('pairs'),true);
+    // A horizontal SVG stroke has a zero-height bounding box.
+    assert.equal(await group.locator('..').locator('.some').evaluate(el=>getComputedStyle(el).display),'block');
     await group.click();
     assert.equal(await parts.isChecked(),true);
     await parts.uncheck();
@@ -52,24 +58,39 @@ try{
     assert.equal(await loc('.result').count(),2);
     await shot('result');
     assert.match(await loc('.result').nth(1).textContent(),/명사 · 셀 수 있음/);
-    assert.equal(await loc('#keep0_usage').isVisible(),false);
+    const first=loc('.result').first();
     const addPairs=i=>loc('.result').nth(i).locator('[data-field="pairs"]');
-    assert.equal(await loc('.result [data-field="nuance"]').count(),0);
+    assert.equal(await first.locator('.saveLegend').innerText(),'추가 저장');
+    assert.equal(await loc('#keep0_usage').isVisible(),false);
+    for(const key of ['reading','translation','nuance','level','usage']){
+        assert.equal(await first.locator('[data-field="'+key+'"]').count(),0);
+        assert.equal(await loc('#keep0_'+key).isChecked(),true);
+        assert.equal(await highlighted(key),true);
+    }
     const pairLabel=addPairs(0).locator('..');
-    assert.equal(await pairLabel.textContent(),'저장');
+    assert.equal(await pairLabel.locator('svg.saveIcon .plus').isVisible(),true);
+    assert.match(await addPairs(0).getAttribute('aria-label'),/추가 저장/);
     assert.equal(await addPairs(0).isChecked(),false);
     const labelSize=()=>pairLabel.evaluate(el=>[el.offsetWidth,el.offsetHeight]);
     const before=await labelSize();
-    const text=pairLabel.locator('span');
-    if(mobile)await text.tap();else await text.click();
+    if(mobile)await pairLabel.tap();else await pairLabel.click();
     assert.equal(await addPairs(0).isChecked(),true);
     assert.deepEqual(await labelSize(),before);
+    assert.equal(await pairLabel.locator('.tick').isVisible(),true);
+    assert.equal(await highlighted('pairs'),true);
     assert.equal(await loc('#keep0_pairs').isChecked(),true);
-    await loc('.result').first().getByText('저장 항목 변경',{exact:true}).click();
+    await first.getByText('기본 저장 항목 변경',{exact:true}).click();
+    await click('#keep0_nuance');
+    assert.equal(await highlighted('nuance'),false);
+    assert.equal(await first.locator('[data-field="nuance"]').count(),0);
+    assert.equal(await loc('#pick0').isChecked(),true);
+    await click('#keep0_nuance');
+    assert.equal(await highlighted('nuance'),true);
     await click('#keep0_pairs');
+    assert.equal(await highlighted('pairs'),false);
     assert.equal(await addPairs(0).isChecked(),false);
     assert.equal(await loc('#keep0_pairs').isChecked(),false);
-    await loc('.result').first().getByText('자동 태그',{exact:true}).click();
+    await first.getByText('자동 태그',{exact:true}).click();
     assert.equal(await loc('#keep0_usage').isChecked(),true);
     await click('#keep0_usage');
     await loc('.result').nth(1).locator('summary').first().click();
@@ -96,6 +117,9 @@ try{
     assert.equal(await loc('#tags').inputValue(),'모음, 연습');
     assert.equal(await loc('#keep0_usage').isVisible(),true);
     assert.equal(await loc('#keep0_usage').isChecked(),false);
+    assert.equal(await highlighted('usage'),false);
+    assert.equal(await addPairs(1).isChecked(),true);
+    assert.equal(await first.locator('[data-field="usage"]').count(),0);
     assert.equal(await loc('#pick1').isChecked(),true);
     await click('#pick1');
     await click('#save');await click('#savedList');
@@ -126,6 +150,7 @@ try{
     assert.equal(await addPairs(0).isDisabled(),true);
     assert.equal(await loc('#keep0_nuance').isDisabled(),true);
     assert.equal(await loc('#keep0_translation').isDisabled(),true);
+    assert.equal(await highlighted('translation'),false);
     assert.equal(await loc('#keep0_usage').isEnabled(),true);
     await loc('#dest0').selectOption('new');
     assert.equal(await addPairs(0).isChecked(),true);
@@ -415,11 +440,20 @@ try{
     page.once('dialog',d=>d.accept());await loc('#file').setInputFiles(backup);
     await loc('.item').nth(1).waitFor();
     await click('#settings');
-    const leave=async(action,discard=false)=>{
-        let message='';
-        page.once('dialog',d=>{message=d.message();return discard?d.accept():d.dismiss();});
+    const leave=async(action,choice='edit')=>{
         await action();
-        assert.match(message,/저장하지 않은 설정/);
+        const prompt=loc('#leaveSettings');
+        await prompt.waitFor();
+        assert.match(await prompt.innerText(),/변경한 설정을 저장/);
+        assert.equal(await prompt.evaluate(el=>{
+            const rect=el.getBoundingClientRect();
+            return el.scrollWidth<=el.clientWidth&&Math.abs(rect.left-(innerWidth-rect.width)/2)<2
+                &&Math.abs(rect.top-(innerHeight-rect.height)/2)<2;
+        }),true);
+        assert.equal(await prompt.locator('button[value=edit]').evaluate(el=>el.matches(':focus')),true);
+        if(choice==='escape')await page.keyboard.press('Escape');
+        else await click('#leaveSettings button[value='+choice+']');
+        await prompt.waitFor({state:'detached'});
     };
     const warnsOnReload=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
     assert.equal(await loc('#limit').isDisabled(),true);
@@ -448,6 +482,10 @@ try{
     await loc('.status.error').filter({hasText:'일본어'}).waitFor();
     assert.equal(await loc('#lang').inputValue(),'ja');
     assert.equal(await loc('#instructions').inputValue(),tooLong);
+    await leave(()=>click('#close'),'save');
+    await loc('.status.error').filter({hasText:'일본어'}).waitFor();
+    assert.equal(await loc('#instructions').inputValue(),tooLong);
+    assert.equal(await warnsOnReload(),true);
     await loc('#instructions').fill(atLimit);
     assert.equal(await loc('#instructions').getAttribute('aria-invalid'),'false');
     assert.equal(await loc('.status').textContent(),'');
@@ -457,7 +495,13 @@ try{
     assert.equal(await warnsOnReload(),true);
     await leave(()=>click('#library'));
     await leave(()=>click('#close'));
-    await leave(()=>page.keyboard.press('Escape'));
+    for(let i=0;i<4;i++){
+        await leave(()=>page.keyboard.press('Escape'),'escape');
+        assert.equal(await loc('#instructions').inputValue(),'수정 중');
+    }
+    await click('#close');await loc('#leaveSettings').waitFor();
+    await shot('leave-settings');
+    await click('#leaveSettings button[value=edit]');
     assert.equal(await loc('#instructions').inputValue(),'수정 중');
     await loc('#instructions').fill('');
     assert.equal(await warnsOnReload(),false);
@@ -466,7 +510,7 @@ try{
     await loc('#preset').selectOption('-1');
     await leave(()=>click('#close'));
     assert.equal(await loc('#preset').inputValue(),'-1');
-    await leave(()=>click('#library'),true);
+    await leave(()=>click('#library'),'discard');
     await loc('#matches').waitFor();
     assert.equal(await warnsOnReload(),false);
     await click('#settings');
@@ -477,11 +521,12 @@ try{
     await loc('#theme').selectOption('lined');
     assert.equal(await themeOf(),'lined');
     assert.equal(await warnsOnReload(),true);
-    await leave(()=>click('#library'),true);await loc('#matches').waitFor();
+    await leave(()=>click('#library'),'discard');await loc('#matches').waitFor();
     assert.equal(await themeOf(),'grid');
     await click('#settings');await click('#lookOpts summary');
     await loc('#theme').selectOption('lined');
-    await click('#apply');await loc('#matches').waitFor();
+    await leave(()=>click('#library'),'save');await loc('#matches').waitFor();
+    assert.equal(await warnsOnReload(),false);
     assert.equal(await themeOf(),'lined');
     // Text must stay on the ruled lines and never widen the window.
     const ruled=selector=>loc(selector).evaluateAll(els=>els.map(el=>({name:el.className||el.tagName,height:el.getBoundingClientRect().height})).filter(x=>Math.abs(x.height/28-Math.round(x.height/28))>.02));
@@ -857,11 +902,14 @@ try{
     page.once('dialog',d=>d.accept());await click('#resetPreset');
     await click('#newPreset');
     page.once('dialog',d=>d.accept());await click('#removePreset');
-    await leave(()=>click('#close'),true);
+    await leave(()=>click('#close'),'discard');
     await click('#preview');assert.equal(await loc('#lookupPreset').inputValue(),'2');
     await click('#settings');await click('#promptTab');
     await loc('#preset').selectOption('-1');
-    await click('#apply');await click('#close');await page.reload();await click('#preview');
+    await leave(()=>click('#close'),'save');
+    await loc('dialog').waitFor({state:'detached'});
+    assert.equal(await warnsOnReload(),false);
+    await page.reload();await click('#preview');
     assert.equal(await loc('#lookupPreset').inputValue(),'-1');
     await loc('#lookupPreset').selectOption('0');
     await click('#close');await click('#preview');
@@ -1131,7 +1179,15 @@ try{
  assert.equal(library.views.all.sort,'recent');
  assert.equal(library.lang,'en');
  await click('#enabled');await page.locator('#level').selectOption('C1');
- await click('#apply');await page.locator('#matches').waitFor();await click('#close');
+ const snapshotBeforeExit=files.get(generalPath);
+ const simultaneous=JSON.parse(snapshotBeforeExit);simultaneous.settings.langs.en.level='A1';
+ files.set(generalPath,Buffer.from(JSON.stringify(simultaneous)));
+ await click('#library');await click('#leaveSettings button[value=save]');
+ await page.locator('.status.error').filter({hasText:'다른 기기'}).waitFor();
+ assert.equal(await page.locator('#level').inputValue(),'C1');
+ assert.equal(JSON.parse(files.get(generalPath)).settings.langs.en.level,'A1');
+ files.set(generalPath,snapshotBeforeExit);
+ await click('#library');await click('#leaveSettings button[value=save]');await page.locator('#matches').waitFor();await click('#close');
  assert.equal(JSON.parse(files.get(generalPath)).settings.enabled,false);
  assert.deepEqual(JSON.parse(files.get(generalPath)).settings.library,library);
  assert.equal(await page.evaluate(()=>ctx.extensionSettings.galpi2.enabled),true);

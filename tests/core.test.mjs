@@ -1,3 +1,4 @@
+import { trimExcerpt } from '../src/domain/quotation.js';
 import { otherSpelling, savedSpellings } from '../src/domain/chinese.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,7 +95,7 @@ test('only the latest successful analysis and its own choices survive in memory'
     assert.equal(next.items.length,1);
     assert.ok(next.items[0].keep.has('nuance'));
 });
-test('inline choices cover only analyzed values outside the saved defaults',()=>{
+test('plus controls only appear for analysis-only fields, independently of draft changes',()=>{
     for(const lang of ['en','ja','zh']){
         const data={...row,lang,type:'구동사',origin:'<script>example</script>',literal:'직역',usage:['구어']};
         const fields=['reading','origin','pairs','translation','literal','type','level','exam','usage','nuance'];
@@ -102,13 +103,27 @@ test('inline choices cover only analyzed values outside the saved defaults',()=>
         const [item]=rememberAnalysis([data],opts).items;
         const html=learningInfo(data,item,0);
         for(const key of ['origin','translation','literal','level','usage',...(lang==='en'?['exam']:[])]){
-            assert.ok(html.includes('type="checkbox" data-field="'+key+'"'));
+            const control=html.split('data-field="'+key+'"');
+            assert.equal(control.length,2);
+            assert.equal(control[1].split('>')[0].includes('checked'),false);
         }
-        assert.doesNotMatch(html,/data-field="(reading|pairs|nuance|type|variants|extra|romaji)"|<script>/);
-        assert.ok(html.includes('keep0_nuance'));
+        assert.doesNotMatch(html,/data-field="(nuance|reading|pairs|type|variants|extra|romaji)"|<script>/);
+        assert.match(html,/기본 저장 항목 변경/);
+        assert.match(html,/이번 분석에만 적용돼요/);
+        assert.match(html,/data-save-title="nuance"/);
+        assert.match(html,/data-save-title="translation">원문 번역/);
+        assert.match(html,/id="keep0_nuance" checked/);
+        assert.equal(item.optional.includes('nuance'),false);
+        item.keep.delete('nuance');
         item.keep.add('origin');
         assert.deepEqual(opts.save,['nuance']);
-        assert.ok(item.optional.includes('origin'));
+        assert.ok(item.keep.has('origin'));
+        const restored=learningInfo(data,item,0);
+        assert.doesNotMatch(restored,/data-field="nuance"/);
+        assert.match(restored,/data-field="origin"[^>]* checked/);
+        const allSaved=rememberAnalysis([data],{analyze:fields,save:fields}).items[0];
+        assert.equal(allSaved.optional.length,0);
+        assert.doesNotMatch(learningInfo(data,allSaved,0),/data-field=/);
         assert.ok(!rememberAnalysis([data],opts).items[0].keep.has('origin'));
     }
 });
@@ -1128,4 +1143,54 @@ test('context saves only chosen list entries as compatible plain text',()=>{
     const [flat]=parseResults(JSON.stringify({items:[{...row,pairs:'term / gloss'}]}),req,opts);
     assert.equal(flat.pairs,'term / gloss');
     assert.equal(flat.choices,undefined);
+});
+
+test('sentence edges lose only unmatched quotation marks and brackets',()=>{
+    const cases=[
+        ['「一文目。','一文目。'],['さすが一組の観察眼！」','さすが一組の観察眼！'],
+        ['「本当？」「まさか！','「本当？」「まさか！'],
+        ['「『行こう』と彼は言った。','『行こう』と彼は言った。'],
+        ['『行こう』と彼は言った。」','『行こう』と彼は言った。'],
+        ['「『どこへ？','どこへ？'],['ここだよ！』」','ここだよ！'],
+        ['（「いいよ。」','「いいよ。」'],['【一緒に行こう。】','【一緒に行こう。】'],
+        ['“这是《家》。','这是《家》。'],['真的吗？！”','真的吗？！'],
+        ['"Don\'t give up.','Don\'t give up.'],['It’s late…”','It’s late…'],
+        ["'I'm here.", "I'm here."],["It's fine.'","It's fine."],
+        ['“I didn’t give up,” she said.','“I didn’t give up,” she said.'],
+        ['「本当？」','「本当？」'],['‘Yes’','‘Yes’'],['"Yes."','"Yes."'],
+        ["'Tis the season.","'Tis the season."],["the girls'","the girls'"],['5\'10"','5\'10"'],
+        ['“Hello. Goodbye.”','“Hello. Goodbye.”'],['한 문장이야!”','한 문장이야!']
+    ];
+    for(const [input,expected] of cases)assert.equal(trimExcerpt(input),expected,input);
+});
+test('validate the exact source first, then show and save the cleaned example once',()=>{
+    const context='「よく見たね。さすが一組の観察眼！」';
+    const sentence='さすが一組の観察眼！」',term='観察眼';
+    const request={...req,lang:'ja',context,sentence,scope:term,focus:term,mode:0};
+    const data={term,form:term,sentence,meaning:'관찰력',translation:'역시 1반다운 관찰력이야!”'};
+    const parse=(raw,base)=>parseResults(JSON.stringify({items:[raw]}),request,{...prefs().langs.ja,base})[0];
+    for(const base of [undefined,'original','context']){
+        const result=parse(data,base);
+        assert.equal(result.sentence,'さすが一組の観察眼！');
+        assert.equal(result.translation,'역시 1반다운 관찰력이야!');
+        assert.equal(result.form,term);
+        const word=makeWord(result),sense=appendRow(word,result,'new',prefs(),['translation']);
+        assert.equal(sense.examples[0].sentence,result.sentence);
+        assert.equal(blank(sense.examples[0]),'さすが一組の_____！');
+        appendRow(word,parse({...data,sentence:result.sentence},base),sense.id,prefs(),[]);
+        assert.equal(sense.examples.length,1);
+    }
+    assert.equal(request.sentence,sentence);
+    assert.throws(()=>parse({...data,sentence:'さすが一組の観察眼！』'}));
+});
+test('translation lookup and partial forms keep their source alignment after quote cleanup',()=>{
+    const sentence='“I gave it up.';
+    const opts=prefs().langs.en;
+    const data={...row,sentence,form:'gave…up',primary:true};
+    const reverse={...req,focus:'포기',translated:'포기했어.',context:sentence+' You won.”',scope:sentence};
+    const [item]=parseResults(JSON.stringify({items:[data]}),reverse,opts);
+    assert.equal(blank(item),'I _____ it _____.');
+    const [first]=parseResults(JSON.stringify({items:[{...data,term:'I',form:'“I'}]}),{...req,context:sentence,focus:'I',mode:0},opts);
+    assert.equal(first.form,'I');
+    assert.equal(blank(first),'_____ gave it up.');
 });

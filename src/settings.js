@@ -12,6 +12,30 @@ const fontSamples={ko:'오래 머무르다',en:'one more glimpse',ja:'気にし�
 const lengthOf=text=>Array.from(text).length;
 const validLimit=(value,min=0)=>value!==''&&Number.isSafeInteger(+value)&&+value>=min;
 
+// Use a modal inside the notebook so settings, scroll and theme stay intact.
+function askToLeave(dialog,proceed){
+    if(dialog.querySelector('#leaveSettings'))return;
+    const prompt=document.createElement('dialog');
+    prompt.id='leaveSettings';
+    prompt.setAttribute('aria-labelledby','leaveTitle');
+    prompt.setAttribute('aria-describedby','leaveText');
+    prompt.innerHTML=`<h2 id="leaveTitle">변경한 설정을 저장할까요?</h2>
+        <p id="leaveText">저장하지 않으면 변경 사항이 사라져요.</p>
+        <form method="dialog">
+            <button value="edit" autofocus>계속 편집</button>
+            <button class="primary" value="save">저장하고 나가기</button>
+            <button class="plain danger" value="discard">저장하지 않고 나가기</button>
+        </form>`;
+    prompt.onclose=()=>{
+        prompt.remove();
+        if(!dialog.open)return;
+        if(prompt.returnValue==='save')proceed(true);
+        if(prompt.returnValue==='discard')proceed(false);
+    };
+    dialog.append(prompt);
+    prompt.showModal();
+}
+
 export function showSettings(a,afterSave){
     const {$,cfg,show,guard,persist,status}=a;
     const ps=profiles(a.context());
@@ -209,8 +233,13 @@ export function showSettings(a,afterSave){
         return JSON.stringify([controls(),langs]);
     }
     const initial=snapshot();
-    a.watchChanges(()=>snapshot()!==initial||editor?.changed());
-    $('#apply').onclick=guard(async()=>{
+    a.watchChanges(()=>snapshot()!==initial||editor?.changed(),next=>{
+        askToLeave(a.dialog,save=>guard(async()=>{
+            if(save)await saveSettings();
+            await next();
+        },true)());
+    });
+    async function saveSettings(){
         read();
         const values=controls();
         const limit=Number(values.limit);
@@ -240,6 +269,9 @@ export function showSettings(a,afterSave){
         status('설정을 저장하고 있어요…');
         await persist(next);
         a.watchChanges();
+    }
+    $('#apply').onclick=guard(async()=>{
+        await saveSettings();
         if(afterSave)return afterSave();
         if(a.selection)await a.lookup();
         else await a.library();

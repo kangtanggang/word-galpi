@@ -2,33 +2,41 @@ import { analysisFields, tagKeys } from '../domain/language.js';
 import { hasExample } from '../domain/words.js';
 import { esc, check, tags, extras, exampleHTML } from '../ui/view.js';
 
+const saveIcon='<svg class="saveIcon" viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 4v16M4 12h16"/><path class="tick" d="m3.5 12.5 5.4 5.3L20.5 6.2"/><path class="some" d="M5 12h14"/></svg>';
+export const saveLegend='<span class="saveLegend">추가 저장'+saveIcon+'</span>';
+
 export function learningInfo(row,item,index){
     const fields=analysisFields(row.lang,item.base);
     const {available,optional,keep}=item;
+    const renderTitle=id=>`<span data-save-title="${id}">${esc(fields[id])}</span>`;
     const renderValue=(value,id)=>row.choices?.[id]?.map((entry,i)=>
         check('part-'+index+'-'+id+'-'+i,entry,item.selections[id].has(entry),`data-part="${id}"`)).join('')??esc(value);
-    const action=id=>(optional.includes(id)||row.choices?.[id])
-        ?`<label class="addInfo"><input type="checkbox" data-field="${id}" aria-label="${esc(fields[id])} 저장"><span>${row.choices?.[id]?'전체 저장':'저장'}</span></label>`:'';
+    function action(id){
+        if(!optional.includes(id))return '';
+        const label=esc(fields[id])+(row.choices?.[id]?' 전체 추가 저장':' 추가 저장');
+        return `<label class="addInfo" title="${label}"><input type="checkbox" data-field="${id}" aria-label="${label}" ${keep.has(id)?'checked':''}>${saveIcon}</label>`;
+    }
     const choice=id=>check('keep'+index+'_'+id,fields[id],keep.has(id));
     const tagChoices=available.filter(id=>tagKeys.includes(id));
     const choices=available.filter(id=>!tagKeys.includes(id)).map(choice).join('')
         +(tagChoices.length?`<details><summary>자동 태그</summary>${tagChoices.map(choice).join('')}</details>`:'');
-    const badges=tagChoices.map(id=>{
-        const values=tags([].concat(row[id]));
-        if(!optional.includes(id))return id==='usage'||id==='exam'?values:'';
-        return `<div class="bar"><span><small>${fields[id]}</small> ${values}</span>${action(id)}</div>`;
-    }).join('');
-    return exampleHTML(row.lang,row,action)+extras(row.lang,row,{action,renderValue,fields})+badges
-        +(choices?'<details><summary>저장 항목 변경</summary>'+choices+'</details>':'');
+    const badges=tagChoices.map(id=>
+        `<div class="bar resultTag"><span><small>${renderTitle(id)}</small> ${tags([].concat(row[id]))}</span>${action(id)}</div>`
+    ).join('');
+    return exampleHTML(row.lang,row,action,renderTitle)+extras(row.lang,row,{action,renderValue,renderTitle})+badges
+        +(choices?'<details class="keepMenu"><summary>기본 저장 항목 변경</summary><p class="hint">이번 분석에만 적용돼요. 언어별 설정은 그대로예요.</p>'+choices+'</details>':'');
 }
 
-// Both controls edit the same draft. The final save button is the only writer.
+// Both controls and the title highlight reflect the current draft. The final save button is the only writer.
 export function bindSaveOptions(el,index,row,item,word,include){
     const controls=item.available.map(id=>{
-        const inputs=el.querySelectorAll('#keep'+index+'_'+id+', [data-field="'+id+'"]');
+        const title=el.querySelector(`[data-save-title="${id}"]`);
+        const inputs=el.querySelectorAll(`#keep${index}_${id}, [data-field="${id}"]`);
         const values=row.choices?.[id],selection=item.selections[id];
         const parts=el.querySelectorAll(`[data-part="${id}"]`);
         function sync(enabled){
+            const included=enabled&&item.keep.has(id);
+            title?.classList.toggle('highlighted',included);
             parts.forEach((input,i)=>{
                 input.disabled=!enabled;
                 input.checked=enabled&&selection.has(values[i]);
@@ -36,34 +44,31 @@ export function bindSaveOptions(el,index,row,item,word,include){
             for(const input of inputs){
                 input.disabled=!enabled;
                 input.indeterminate=enabled&&!!selection&&selection.size>0&&selection.size<values.length;
-                input.checked=enabled&&item.keep.has(id)&&!input.indeterminate;
+                input.checked=included&&!input.indeterminate;
             }
         }
-        parts.forEach((input,i)=>{
-            input.onchange=()=>{
-                if(input.disabled)return;
-                if(input.checked){
-                    selection.add(values[i]);
-                    item.keep.add(id);
-                    include();
-                }else{
-                    selection.delete(values[i]);
-                    if(!selection.size)item.keep.delete(id);
-                }
-                sync(true);
-            };
-        });
-        for(const input of inputs)input.onchange=()=>{
-            if(input.disabled)return;
-            if(selection){
-                selection.clear();
-                if(input.checked)for(const value of values)selection.add(value);
-            }
-            if(input.checked){
+        function update(keep){
+            if(keep){
                 item.keep.add(id);
                 include();
             }else item.keep.delete(id);
             sync(true);
+        }
+        parts.forEach((input,i)=>{
+            input.onchange=()=>{
+                if(input.disabled)return;
+                if(input.checked)selection.add(values[i]);
+                else selection.delete(values[i]);
+                update(selection.size>0);
+            };
+        });
+        for(const control of inputs)control.onchange=()=>{
+            if(control.disabled)return;
+            if(selection){
+                selection.clear();
+                if(control.checked)for(const value of values)selection.add(value);
+            }
+            update(control.checked);
         };
         return {id,sync};
     });

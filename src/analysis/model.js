@@ -1,3 +1,4 @@
+import { trimExcerpt } from '../domain/quotation.js';
 import { contextFields, listLimits } from '../prompts/context.js';
 import { otherSpelling } from '../domain/chinese.js';
 import { languages, levels, situations, types, analysisFields, selectedExams } from '../domain/language.js';
@@ -126,11 +127,22 @@ export function parseResults(raw,req,opts){
         }
         result.push({row:r,sentence,parts,level:x.level,primary:x.primary===true});
     }
-    return selectUnits(result,{
+    const rows=selectUnits(result,{
         text:match(selectedSentence(req,opts))||text,focus:target,scope:mode?match(scope):'',
         sourceScope:req.translated!==undefined?match(scope):undefined,sentenceOnly:mode===1,
         limit,levels:levels[lang],level:opts.level
     });
+    // Validate the exact source first. Keep example highlighting and gap cards aligned.
+    for(const row of rows){
+        const sentence=trimExcerpt(row.sentence);
+        if(sentence!==row.sentence){
+            // A model may include the same dangling mark in the selected span.
+            if(!sentence.includes(row.form))row.form=trimExcerpt(row.form);
+            row.sentence=sentence;
+        }
+        if(row.translation)row.translation=trimExcerpt(row.translation);
+    }
+    return rows;
 }
 export async function analyze(ctx,req,opts,signal) {
     if(!profiles(ctx).some(p=>p.id===req.profile))throw Error('사용 가능한 연결 프로필을 선택해 주세요.');

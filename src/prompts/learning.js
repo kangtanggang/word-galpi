@@ -1,4 +1,4 @@
-// Shared field contracts for both presets. The caller sends only enabled fields.
+// Shared field contracts. The context preset overrides selected fields. The caller sends only enabled fields.
 import { levels, situations } from '../domain/language.js';
 
 const origins={

@@ -51,7 +51,7 @@ function settings(input){
 }
 
 function prompts(book){
-    if(!Number.isInteger(book?.active)||book.active< -1||!Array.isArray(book.items)||book.active>book.items.length)invalid();
+    if(!Array.isArray(book?.items))invalid();
     return validateBook(book);
 }
 

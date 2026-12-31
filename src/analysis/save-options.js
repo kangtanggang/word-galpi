@@ -1,12 +1,14 @@
-import { fieldsFor, tagKeys } from '../domain/language.js';
+import { analysisFields, tagKeys } from '../domain/language.js';
 import { hasExample } from '../domain/words.js';
 import { esc, check, tags, extras, exampleHTML } from '../ui/view.js';
 
 export function learningInfo(row,item,index){
-    const fields=fieldsFor(row.lang);
+    const fields=analysisFields(row.lang,item.base);
     const {available,optional,keep}=item;
-    const action=id=>optional.includes(id)
-        ?`<label class="addInfo"><input type="checkbox" data-field="${id}" aria-label="${esc(fields[id])} 저장"><span>저장</span></label>`:'';
+    const renderValue=(value,id)=>row.choices?.[id]?.map((entry,i)=>
+        check('part-'+index+'-'+id+'-'+i,entry,item.selections[id].has(entry),`data-part="${id}"`)).join('')??esc(value);
+    const action=id=>(optional.includes(id)||row.choices?.[id])
+        ?`<label class="addInfo"><input type="checkbox" data-field="${id}" aria-label="${esc(fields[id])} 저장"><span>${row.choices?.[id]?'전체 저장':'저장'}</span></label>`:'';
     const choice=id=>check('keep'+index+'_'+id,fields[id],keep.has(id));
     const tagChoices=available.filter(id=>tagKeys.includes(id));
     const choices=available.filter(id=>!tagKeys.includes(id)).map(choice).join('')
@@ -16,7 +18,7 @@ export function learningInfo(row,item,index){
         if(!optional.includes(id))return id==='usage'||id==='exam'?values:'';
         return `<div class="bar"><span><small>${fields[id]}</small> ${values}</span>${action(id)}</div>`;
     }).join('');
-    return exampleHTML(row.lang,row,action)+extras(row.lang,row,action)+badges
+    return exampleHTML(row.lang,row,action)+extras(row.lang,row,{action,renderValue,fields})+badges
         +(choices?'<details><summary>저장 항목 변경</summary>'+choices+'</details>':'');
 }
 
@@ -24,14 +26,39 @@ export function learningInfo(row,item,index){
 export function bindSaveOptions(el,index,row,item,word,include){
     const controls=item.available.map(id=>{
         const inputs=el.querySelectorAll('#keep'+index+'_'+id+', [data-field="'+id+'"]');
+        const values=row.choices?.[id],selection=item.selections[id];
+        const parts=el.querySelectorAll(`[data-part="${id}"]`);
         function sync(enabled){
+            parts.forEach((input,i)=>{
+                input.disabled=!enabled;
+                input.checked=enabled&&selection.has(values[i]);
+            });
             for(const input of inputs){
                 input.disabled=!enabled;
-                input.checked=enabled&&item.keep.has(id);
+                input.indeterminate=enabled&&!!selection&&selection.size>0&&selection.size<values.length;
+                input.checked=enabled&&item.keep.has(id)&&!input.indeterminate;
             }
         }
+        parts.forEach((input,i)=>{
+            input.onchange=()=>{
+                if(input.disabled)return;
+                if(input.checked){
+                    selection.add(values[i]);
+                    item.keep.add(id);
+                    include();
+                }else{
+                    selection.delete(values[i]);
+                    if(!selection.size)item.keep.delete(id);
+                }
+                sync(true);
+            };
+        });
         for(const input of inputs)input.onchange=()=>{
             if(input.disabled)return;
+            if(selection){
+                selection.clear();
+                if(input.checked)for(const value of values)selection.add(value);
+            }
             if(input.checked){
                 item.keep.add(id);
                 include();

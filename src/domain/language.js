@@ -30,6 +30,15 @@ export const languageFields={
     ja:{family:'활용형·파생어'}
 };
 export const fieldsFor=lang=>({...optional,...languageFields[lang],reading:{en:'IPA 발음',ja:'후리가나',zh:'성조 포함 병음'}[lang]});
+// Keep old family preferences and past derivatives readable in every preset.
+export function analysisFields(lang,base){
+    const fields=fieldsFor(lang);
+    if(base==='context'){
+        if(lang==='zh')delete fields.family;
+        else fields.family=lang==='ja'?'활용형':'변화형';
+    }
+    return fields;
+}
 const nonDetails=['translation','literal',...tagKeys];
 // Old notes can still be opened and edited without requesting them again.
 export const detailFields=lang=>({...(lang==='zh'?{variants:'간체·번체'}:{}),...fieldsFor(lang),extra:'추가 예문',...(lang==='ja'?{romaji:'로마자'}:{})});

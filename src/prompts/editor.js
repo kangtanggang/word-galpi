@@ -2,7 +2,7 @@ import { languages } from '../domain/language.js';
 import { options } from '../ui/view.js';
 import { promptPreview } from '../analysis/model.js';
 import { sectionsFor } from './defaults.js';
-import { builtIn, original, isBuiltIn, presetAt, presetOptions, addPreset, updateSection, validateBook, exportPreset, importPreset, textLimit } from './presets.js';
+import { builtIn, original, contextual, isBuiltIn, presetAt, presetOptions, addPreset, updateSection, validateBook, exportPreset, importPreset, textLimit } from './presets.js';
 
 const samples = {
     en:['up','She never gave up.'],
@@ -72,7 +72,7 @@ export function promptEditor(a, langs, initialLanguage) {
             <div class="bar promptFooter"><small id="length-${id}"></small>
             <button class="plain" id="reset-${id}">기본값 복원</button></div>
         </details>`).join('');
-        if(!ids.length)$('#sections').innerHTML='<p class="hint">기존 프롬프트는 세 언어에 공통 지침을 사용해요. 복제하면 언어별 지침을 추가할 수 있어요.</p>';
+        if(!ids.length)$('#sections').innerHTML='<p class="hint">공통형은 세 언어에 공통 지침을 사용해요. 복제하면 언어별 지침을 추가할 수 있어요.</p>';
         for(const id of ids){
             const area=$('#edit-'+id), reset=$('#reset-'+id);
             const section=sections[id];
@@ -106,9 +106,11 @@ export function promptEditor(a, langs, initialLanguage) {
         for(const id of ['presetLabel','removePreset','resetPreset','exportPreset','newPreset'])$('#'+id).hidden=locked;
         $('#copyPreset').textContent=locked?'복제해서 편집':'복제';
         $('#importPreset').textContent=locked?'프리셋 가져오기':'가져오기';
-        $('#presetHint').textContent=locked
-            ? (preset===original?'기존의 공통 지침으로 분석해요.':'말투와 표현 강도를 살리고 언어별 지침을 적용해요.')+' 복제하면 편집할 수 있어요.'
-            : (preset.base==='original'?'기존':'현재')+' 프롬프트를 바탕으로 만들었어요. 수정한 부분만 저장해요.';
+        const source=preset.base==='original'?original:preset.base==='context'?contextual:builtIn;
+        const hint=source===original?'세 언어에 공통 지침을 사용해요.':
+            source===contextual?'원문에서 느껴지는 어감과 용법을 짧게 설명해요. 연어와 유의어는 골라 저장할 수 있어요.':
+            '말투와 표현 강도를 살리고 언어별 지침을 적용해요.';
+        $('#presetHint').textContent=locked?hint+' 복제하면 편집할 수 있어요.':source.name+'에서 복제했어요. 수정한 부분만 저장해요.';
         renderSections();
     }
     for(const button of all('#promptPanel [data-tab]'))button.onclick=()=>{
@@ -163,5 +165,5 @@ export function promptEditor(a, langs, initialLanguage) {
         status('새 프리셋으로 가져왔어요. 내용을 확인한 뒤 설정을 저장하세요.');
     });
     render();
-    return {preview,value:()=>validateBook(book),changed:()=>JSON.stringify(book)!==initial};
+    return {preview,base:()=>presetAt(book).base,value:()=>validateBook(book),changed:()=>JSON.stringify(book)!==initial};
 }

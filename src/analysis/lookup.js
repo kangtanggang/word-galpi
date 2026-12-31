@@ -1,6 +1,7 @@
 import { languages, modes, ranges, detect } from '../domain/language.js';
 import { key } from '../domain/text.js';
 import { esc, options, input, marked } from '../ui/view.js';
+import { showFailure, retryStatus } from './feedback.js';
 import { analyze, promptPreview } from './model.js';
 import { presetAt, presetOptions } from '../prompts/presets.js';
 import { profiles } from './profiles.js';
@@ -65,7 +66,7 @@ export async function lookup(a,reverse=/\p{Script=Hangul}/u.test(a.selection.ter
     $('#cancel').onclick=()=>a.dialog.close();
     function request(){
         const val=id=>$('#'+id).value.trim();
-        const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:reverse?val('text'):val('scope'),context:val('text'),sentence:reverse?undefined:sentence,limit:cfg.limit,source};
+        const req={mode:+val('mode'),lang:val('lang'),profile:val('profile'),focus:val('focus'),scope:reverse?val('text'):val('scope'),context:val('text'),sentence:reverse?undefined:sentence,limit:cfg.limit,retries:cfg.retries,maxTokens:cfg.maxTokens,reasoning:cfg.reasoning,source};
         if(reverse){
             req.translated=val('translated');
             if(val('range')==='2')req.scope=val('scope');
@@ -88,7 +89,24 @@ export async function lookup(a,reverse=/\p{Script=Hangul}/u.test(a.selection.ter
             throw Error('참고 문맥 안에 분석 대상과 선택 표현이 모두 있어야 해요.');
         if(!req.profile)throw Error('연결 프로필을 선택하세요. 목록이 비어 있다면 연결 관리자에서 지원되는 프로필을 저장해 주세요.');
         status('선택한 표현을 분석하고 있어요…');
-        const rows=await analyze(context(),req,opts,signal);
+        const controller=new AbortController();
+        const stop=()=>controller.abort();
+        signal.addEventListener('abort',stop,{once:true});
+        let rows;
+        try{
+            rows=await analyze(context(),req,opts,controller.signal,(...args)=>retryStatus(a,controller,...args));
+        }catch(error){
+            if(signal.aborted||!a.dialog.open)return;
+            if(controller.signal.aborted){
+                status('재시도를 중지했어요.');
+                $('#analyze').textContent='다시 분석';
+            }
+            else if(error.details)showFailure(a,error);
+            else throw error;
+            return;
+        }finally{
+            signal.removeEventListener('abort',stop);
+        }
         if(signal.aborted||!a.dialog.open)return;
         await results(a,rememberAnalysis(rows,opts));
     });

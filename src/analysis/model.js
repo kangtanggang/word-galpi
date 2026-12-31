@@ -1,3 +1,4 @@
+import { failure, requestFailure, readAnswer, withRetries } from './failures.js';
 import { trimExcerpt } from '../domain/quotation.js';
 import { contextFields, listLimits } from '../prompts/context.js';
 import { otherSpelling } from '../domain/chinese.js';
@@ -5,7 +6,7 @@ import { languages, levels, situations, types, analysisFields, selectedExams } f
 import { learningFields } from '../prompts/learning.js';
 import { posLabel, typeTag } from '../domain/grammar.js';
 import { normalize, key, unique } from '../domain/text.js';
-import { profiles } from './profiles.js';
+import { profiles, defaultMaxTokens, reasoningOverrides } from './profiles.js';
 import { guidance, sectionsFor, unitRules } from '../prompts/defaults.js';
 import { selectUnits } from '../domain/units.js';
 
@@ -90,7 +91,7 @@ export function parseResults(raw,req,opts){
     const body=String(raw).replace(/<think>[\s\S]*?<\/think>/gi,'');
     let items;
     try{items=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1)).items;}catch{}
-    if(!Array.isArray(items))throw Error('분석 결과가 잘렸거나 형식이 달라요. 추천 수나 분석 항목을 줄여 보세요.');
+    if(!Array.isArray(items))throw failure('format');
     const result=[];
     const allowed=analysisFields(lang,opts.base);
     const exams=selectedExams(lang,opts.exams);
@@ -144,11 +145,36 @@ export function parseResults(raw,req,opts){
     }
     return rows;
 }
-export async function analyze(ctx,req,opts,signal) {
-    if(!profiles(ctx).some(p=>p.id===req.profile))throw Error('사용 가능한 연결 프로필을 선택해 주세요.');
-    const tokens=req.mode?Math.max(3200,Math.min(12000,((req.limit||20)+3)*500)):3200;
-    const response=await ctx.ConnectionManagerRequestService.sendRequest(req.profile,buildPrompt(req,opts),tokens,
-        {stream:false,extractData:true,signal,includePreset:true});
-    if(signal.aborted)throw Error('분석을 중지했어요.');
-    return parseResults(response?.content??response,req,opts);
+export async function analyze(ctx,req,opts,signal,progress){
+    const profile=profiles(ctx).find(p=>p.id===req.profile);
+    if(!profile)throw Error('사용 가능한 연결 프로필을 선택해 주세요.');
+    const tokens=req.maxTokens||defaultMaxTokens(req.mode,req.limit);
+    const messages=buildPrompt(req,opts);
+    const overrides=reasoningOverrides(ctx,profile,req.reasoning);
+    async function attempt(){
+        let response;
+        try{
+            response=await ctx.ConnectionManagerRequestService.sendRequest(req.profile,messages,tokens,
+                {stream:false,extractData:false,signal,includePreset:true},overrides);
+        }catch(error){
+            throw requestFailure(error);
+        }
+        signal.throwIfAborted();
+        const {body,details}=readAnswer(ctx,profile,response);
+        try{
+            return parseResults(body,req,opts);
+        }catch(error){
+            if(error.code==='format')throw failure('format',details);
+            if(error.code==='noMatch')throw failure(req.translated!==undefined?'translated':'match',details);
+            throw failure('unknown',details);
+        }
+    }
+    try{
+        return await withRetries(attempt,req.retries??0,signal,progress);
+    }catch(error){
+        signal.throwIfAborted();
+        const problem=error.details&&error.help?error:failure('unknown');
+        Object.assign(problem.details,{tokens,thinking:req.reasoning!==false,model:profile.model});
+        throw problem;
+    }
 }

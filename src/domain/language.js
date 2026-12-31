@@ -65,9 +65,10 @@ export function prefs(input={}) {
         if(Array.isArray(opts.exams)&&opts.exams.every(name=>typeof name==='string'))opts.exams=selectedExams(l,opts.exams);
         langs[l]={...opts,analyze:mergedOptions(opts.analyze,l),save:mergedOptions(opts.save,l)};
     }
-    return {enabled:true,profile:'',mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false,studyLimit:20, ...input,langs};
+    return {enabled:true,profile:'',reasoning:true,maxTokens:0,retries:0,mode:0,range:1,limit:10,study:true,auto:true,types:['front'],typing:false,studyLimit:20, ...input,langs};
 }
 
+export const maxRetries=5;
 export const modes=['선택 표현','문장','문단'];
 export const ranges=['문장','문단','메시지 전체'];
 export function detect(t) {

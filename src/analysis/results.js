@@ -1,5 +1,5 @@
 import { selectedRow } from './recent.js';
-import { learningInfo, bindSaveOptions } from './save-options.js';
+import { saveLegend, learningInfo, bindSaveOptions } from './save-options.js';
 import { savedSpellings } from '../domain/chinese.js';
 import { wordKey, unique, splitTags } from '../domain/text.js';
 import { makeWord, appendRow } from '../domain/words.js';
@@ -32,8 +32,8 @@ export async function results(a,session){
             <option value="new">＋ 새로운 의미로 추가</option><option value="skip">저장하지 않음</option></select></label>
             <p class="hint destinationHint"></p>`:'';
         return `<div class="result page"><input class="choose" id="pick${i}" aria-label="${esc(r.term)} 선택" type="checkbox" ${items[i].picked?'checked':''}>
-        <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)} ${esc(r.level)}${r.componentOf?' · '+esc(r.componentOf)+' 구성 어휘':''}</small>
-        ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${esc(r.meaning)}</span></summary>
+        <details><summary><span class="term" lang="${esc(r.lang)}">${esc(r.term)}</span> <small>${esc(r.pos)}<span class="resultLevel"> ${esc(r.level)}</span>${r.componentOf?' · '+esc(r.componentOf)+' 구성 어휘':''}</small>
+        ${old?'<span class="tag">저장됨</span>':''}<span class="definition">${items[i].optional.length?saveLegend:''}${esc(r.meaning)}</span></summary>
         ${notice}${learningInfo(r,items[i],i)}
         </details>${dup}</div>`;
     }).join('');

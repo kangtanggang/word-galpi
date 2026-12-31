@@ -60,19 +60,22 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         return true;
     }
     let busy=false, saving=false;
-    let hasChanges;
+    let hasChanges,confirmExit;
     function warnUnload(event){
         if(!hasChanges?.())return;
         event.preventDefault();
         event.returnValue=true;
     }
-    function watchChanges(check){
+    function watchChanges(check,onExit){
         if(hasChanges)window.removeEventListener('beforeunload',warnUnload);
         hasChanges=check;
+        confirmExit=onExit;
         if(check)window.addEventListener('beforeunload',warnUnload);
     }
-    function canLeave(){
-        return !hasChanges?.()||confirm('저장하지 않은 설정이 있어요. 변경 사항을 버리고 나갈까요?\n취소를 누르면 계속 편집할 수 있어요.');
+    function leaveSettings(next){
+        if(!hasChanges?.())return false;
+        if(!busy)confirmExit(next);
+        return true;
     }
     function status(msg,bad=false){
         const el=dialog.querySelector('.status');
@@ -121,7 +124,9 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         <button id="close" class="plain" aria-label="닫기">×</button></div></header>
         <main>${html}</main><div class="status" role="status"></div>`;
         $('#close').onclick=closeDialog;
-        $('#library').onclick=guard(()=>{if(canLeave())return library();});
+        $('#library').onclick=ev=>{
+            if(!leaveSettings(library))return guard(library)(ev);
+        };
         if(highlight!=='settings')$('#settings').onclick=guard(()=>settings(afterSettings));
         dialog.scrollTop=0;
         return screen.signal;
@@ -139,14 +144,23 @@ export async function openNotebook({ui,context,selection,sync,files}) {
         if(dialog.open)await mod.lookup(a);
     }
     async function closeDialog(){
-        if(saving||!canLeave())return;
+        if(saving||leaveSettings(()=>dialog.close()))return;
         if((queued||writing)&&!(await saveLibrary()))return;
         if(!saving&&dialog.open)dialog.close();
     }
     const a={$,all,show,status,guard,db,dialog,context,cfg,persist,rememberLibrary,demo,library,settings,selection,lookup:openSelection,watchChanges,signal:controller.signal};
     dialog.oncancel=e=>{e.preventDefault();closeDialog();};
     dialog.onclose=()=>{watchChanges();screen?.abort();controller.abort();dialog.replaceChildren();dialog.remove();};
-    dialog.onkeydown=e=>e.stopPropagation();
+    dialog.onkeydown=e=>{
+        e.stopPropagation();
+        // Browsers can make repeated native dialog cancellations non-cancelable.
+        if(e.key!=='Escape'||!hasChanges||e.isComposing)return;
+        e.preventDefault();
+        if(e.repeat)return;
+        const prompt=dialog.querySelector('#leaveSettings');
+        if(prompt?.open)prompt.close();
+        else closeDialog();
+    };
     dialog.showModal();
     show('<p class="box">단어장을 열고 있어요…</p>');
     if(migrationError){

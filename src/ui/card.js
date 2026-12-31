@@ -16,7 +16,7 @@ export const card = `
 [data-theme=card] .wordPage>.fact .tag{background:var(--card)}
 [data-theme=card] .excerpt{background:var(--inset);border:0;border-radius:7px;padding:12px 14px}
 
-[data-theme=card] .result{background:var(--card);border:0;border-radius:11px;padding:13px 15px 13px 43px;margin-top:10px}
+[data-theme=card] .result{--result-inset:14px;background:var(--card);border:0;border-radius:11px;padding:13px 15px 13px 43px;margin-top:10px}
 [data-theme=card] .result>input{left:15px;top:19px}
 [data-theme=card] .result .excerpt{margin-left:-28px}
 

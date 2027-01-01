@@ -41,6 +41,7 @@ export function bindSource(a,match){
     function note(){
         $('#pairNote').textContent=!text.value.trim()?'원문을 특정하지 못했어요. 대응하는 외국어 원문을 입력해 주세요.':
             current===2?'원문 전체를 참고 문맥으로 보냅니다. 찾을 범위를 확인해 주세요.':
+            match.guess&&text.value===match.paragraph?'대응하는 원문을 추정했어요. 분석 전에 맞는 문단인지 확인해 주세요.':
             '번역문에 대응하는 원문인지 확인하고 필요하면 수정하세요.';
         $('#analyze').disabled=!text.value.trim();
     }

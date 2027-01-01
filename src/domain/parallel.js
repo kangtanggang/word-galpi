@@ -1,4 +1,4 @@
-import { alignParagraphs } from './align.js';
+import { keyOf, selectedLine, pairLine } from './align.js';
 import { normalize } from './text.js';
 
 const korean=/\p{Script=Hangul}/u;
@@ -10,6 +10,7 @@ function paragraphs(raw){
     if(typeof raw!=='string'||raw.length>maxLength)return [];
     const lines=raw.replace(/\r\n?/g,'\n')
         .replace(/```[^]*?```/g,'\n')
+        .replace(/<!--[^]*?-->|<(sup|small)\b[^>]*class=["']nrt-[^]*?<\/\1>/gi,'')
         .replace(/<(script|style|details|table|pre|svg)\b[^<>]*>[^]*?(?:<\/\1\s*>|$)/gi,'\n')
         .replace(/<\/?(?:br|p|div|li|h[1-6]|blockquote)\b[^<>]*>/gi,'\n')
         .replace(/<\/?[a-z][^<>\n]*>/gi,'')
@@ -17,11 +18,12 @@ function paragraphs(raw){
         .replace(/\*+|__|\{\{[^{}]*\}\}/g,'')
         .split('\n');
     const out=[];
+    let group=0;
     for(const line of lines){
         const text=normalize(line.replace(/^\s*(?:#{1,6}|>|[-+] |\d+\. )\s*/,''));
-        if(!text)continue;
-        const kind=/^\s*#/.test(line)?'h':/^\s*>/.test(line)?'quote':/^\s*(?:[-+] |\d+\. )/.test(line)?'li':'p';
-        out.push({text,kind});
+        if(!text){group++;continue;}
+        const key=keyOf(text);
+        if(key)out.push({text,key,group});
         if(out.length>2000)return [];
     }
     return out;
@@ -44,24 +46,25 @@ export function matchParagraph({message,paragraph,sentence,original,display},hin
     const stored=paragraphs(original);
     const other=display===message||display===original?[]:paragraphs(display);
     const candidates=[stored,other,visible];
-    // An interleaved display may contain one source block and many translated
-    // blocks. Do not mistake a single unfolded block for the entire original.
-    const source=candidates.find(list=>list.length&&list.every(isSource))
-        ??candidates.find(list=>list.some(isSource))?.filter(isSource)??[];
+    const complete=candidates.find(list=>list.length&&list.every(isSource));
+    const source=complete??candidates.find(list=>list.some(isSource))?.filter(isSource)??[];
     const messageText=join(source);
     const hinted=paragraphs(hint);
     let matched=hinted.length&&hinted.every(isSource)?join(hinted):'';
-    for(const blocks of [visible,other,stored]){
+    let guess=false;
+    // Prefer stored translations over the rendered copy, which may include unfolded originals.
+    for(const blocks of [other,stored,visible]){
         if(matched||!source.length)break;
         const translated=blocks.filter(b=>korean.test(b.text));
-        const index=translated.findIndex(b=>b.text===selected);
-        if(index<0||translated.some((b,i)=>i!==index&&b.text===selected))continue;
-        if(Math.min(translated.length,source.length)===1&&translated.length!==source.length)continue;
-        const indexes=alignParagraphs(translated,source)[index];
-        if(indexes?.length&&!(indexes.length===source.length&&source.length>1)){
-            matched=join(indexes.map(i=>source[i]));
+        if(!translated.length||(!complete&&source.length===1&&translated.length>1))continue;
+        const hit=selectedLine(translated,selected);
+        if(!hit)continue;
+        const pair=pairLine(translated,source,hit.line);
+        if(pair){
+            matched=join(pair.lines);
+            guess=hit.guess||pair.guess;
         }
         break;
     }
-    return {paragraph:matched,sentence:sentenceMatch(selected,matched,sentence),message:messageText};
+    return {paragraph:matched,sentence:guess?'':sentenceMatch(selected,matched,sentence),message:messageText,guess};
 }

@@ -1,6 +1,6 @@
-// Adapted from the project's original-peek/align.js. No runtime dependency.
-// Pairs translated paragraphs with original paragraphs. Pure functions, no DOM.
-// A paragraph is { text, kind }, kind being 'p', 'h', 'li' or 'quote'.
+// Adapted from original-peek 1.2.1. Input is sanitized by parallel.js.
+// Pairs lines of a translation with lines of its original. Works on the stored texts, not on the
+// rendered page, so display regexes cannot disturb it. Pure functions, no DOM.
 
 // [translated count, original count, penalty]
 const MOVES = [
@@ -10,127 +10,157 @@ const MOVES = [
     [2, 2, 1.0],
     [0, 1, 1.6], [1, 0, 1.6],
 ];
-const SHARPNESS = 3;        // how strongly cost differences count towards confidence
-const MIN_CONFIDENCE = 0.6; // below this the whole original is shown instead
-const SMOOTHING = 12;       // keeps very short paragraphs from dominating
-const BAND = 12;            // search either side of the expected position in long messages
-const MAX_CELLS = 16000;    // bound work and storage on the UI thread
+const SMOOTHING = 12; // keeps very short lines from dominating
+const BAND = 15;      // how far from the diagonal pairs are looked for
+const MIN_LIKENESS = 0.6; // below this a rendered text is not taken for a stored line
 const QUOTE = /["“”«»「」『』＂]/;
 
-const logAdd = (a, b) => {
-    const hi = Math.max(a, b);
-    return hi === -Infinity ? hi : hi + Math.log1p(Math.exp(Math.min(a, b) - hi));
-};
+/** Letters and digits only: the same for a stored line and its rendered form. */
+export const keyOf = (text) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-// Prefix sums let every move score a group without slicing or rescanning text.
-function summarize(list) {
-    const lengths = new Float64Array(list.length + 1);
-    const quotes = new Uint32Array(list.length + 1);
-    for (let i = 0; i < list.length; i++) {
-        lengths[i + 1] = lengths[i] + list[i].text.length;
-        quotes[i + 1] = quotes[i] + Number(QUOTE.test(list[i].text));
-    }
-    return { list, lengths, quotes };
-}
+const total = (list) => list.reduce((sum, l) => sum + l.text.length, 0);
 
-function groupCost(t, o, ratio, pi, i, pj, j) {
+function groupCost(translated, original, ratio) {
     const lengthGap = Math.abs(Math.log(
-        (t.lengths[i] - t.lengths[pi] + SMOOTHING) / ((o.lengths[j] - o.lengths[pj]) * ratio + SMOOTHING)));
-    const quoteGap = (t.quotes[i] !== t.quotes[pi]) !== (o.quotes[j] !== o.quotes[pj]);
-    const kindGap = t.list[pi].kind !== o.list[pj].kind;
-    return lengthGap + (quoteGap ? 0.5 : 0) + (kindGap ? 0.7 : 0);
+        (total(translated) + SMOOTHING) / (total(original) * ratio + SMOOTHING)));
+    const quoteGap = translated.some(l => QUOTE.test(l.text)) !== original.some(l => QUOTE.test(l.text));
+    return lengthGap + (quoteGap ? 0.5 : 0);
 }
 
-/**
- * @returns {(number[]|null)[]} For each translated paragraph, the indexes of its original
- * paragraphs, or null when the match is uncertain.
- */
-export function alignParagraphs(translated, original) {
+/** For each translated item, the indexes of its original items ([] when it has none). */
+function alignList(translated, original) {
     const n = translated.length;
     const m = original.length;
-    if (!n || !m) return translated.map(() => null);
+    if (!n || !m) return translated.map(() => []);
     if (n === 1) return [original.map((_, j) => j)];
+    const ratio = total(translated) / Math.max(1, total(original));
 
-    const result = new Array(n).fill(null);
-    const full = (n + 1) * (m + 1) <= 4096;
-    const width = full ? m + 1 : Math.min(m + 1, 2 * BAND + 1);
-    const cells = (n + 1) * width;
-    const overBudget = cells > MAX_CELLS || (!full && Math.max(n, m) > 3 * Math.min(n, m));
-    if (overBudget && n !== m) return result;
-    const t = summarize(translated);
-    const o = summarize(original);
-    const ratio = t.lengths[n] / Math.max(1, o.lengths[m]);
-
-    // Usual case: the translator kept the paragraph structure.
+    // Usual case: the translator kept the structure.
     if (n === m) {
-        let sum = 0;
-        let max = 0;
-        for (let i = 0; i < n; i++) {
-            const cost = groupCost(t, o, ratio, i, i + 1, i, i + 1);
-            sum += cost;
-            max = Math.max(max, cost);
-        }
-        if (sum / n < 0.6 && max < 1.3) return translated.map((_, i) => [i]);
+        const mean = translated.reduce((sum, l, i) => sum + groupCost([l], [original[i]], ratio), 0) / n;
+        if (mean < 0.8) return translated.map((_, i) => [i]);
     }
-    if (overBudget) return result;
 
-    // Each row stores only its band. Keep the first and last cells in range.
-    const start = new Int32Array(n + 1);
+    if ((n + 1) * (m + 1) > 16000) return null;
+    const band = BAND + Math.abs(n - m);
+    const best = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity));
+    const step = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
+    best[0][0] = 0;
     for (let i = 0; i <= n; i++) {
-        start[i] = Math.max(0, Math.min(m + 1 - width, Math.round(i * m / n) - BAND));
-    }
-    const best = new Float64Array(cells).fill(Infinity);
-    const forward = new Float64Array(cells).fill(-Infinity);
-    const backward = new Float64Array(cells).fill(-Infinity);
-    const step = new Int8Array(cells).fill(-1);
-    const costs = new Float64Array(cells * MOVES.length);
-    const prev = new Int32Array(costs.length).fill(-1);
-    best[0] = forward[0] = backward[cells - 1] = 0;
-
-    for (let i = 0; i <= n; i++) {
-        for (let col = 0; col < width; col++) {
-            const j = start[i] + col;
-            const cell = i * width + col;
-            for (let k = 0; k < MOVES.length; k++) {
-                const move = MOVES[k];
-                const pi = i - move[0];
-                const pj = j - move[1];
-                if (pi < 0 || pj < start[pi] || pj >= start[pi] + width) continue;
-                const from = pi * width + pj - start[pi];
-                const cost = move[2] + (move[0] && move[1] ? groupCost(t, o, ratio, pi, i, pj, j) : 0);
-                const edge = cell * MOVES.length + k;
-                prev[edge] = from;
-                costs[edge] = cost;
-                forward[cell] = logAdd(forward[cell], forward[from] - SHARPNESS * cost);
-                if (best[from] + cost < best[cell]) {
-                    best[cell] = best[from] + cost;
-                    step[cell] = k;
+        const middle = Math.round(i * m / n);
+        for (let j = Math.max(0, middle - band); j <= Math.min(m, middle + band); j++) {
+            for (const [di, dj, penalty] of MOVES) {
+                const pi = i - di;
+                const pj = j - dj;
+                if (pi < 0 || pj < 0 || best[pi][pj] === Infinity) continue;
+                const cost = best[pi][pj] + penalty + (di && dj
+                    ? groupCost(translated.slice(pi, i), original.slice(pj, j), ratio) : 0);
+                if (cost < best[i][j]) {
+                    best[i][j] = cost;
+                    step[i][j] = [pi, pj];
                 }
             }
         }
     }
-    for (let edge = prev.length - 1; edge >= 0; edge--) {
-        const from = prev[edge];
-        if (from < 0) continue;
-        const cell = Math.floor(edge / MOVES.length);
-        backward[from] = logAdd(backward[from], backward[cell] - SHARPNESS * costs[edge]);
-    }
-
-    let cell = cells - 1;
-    let i = n;
-    let j = m;
-    while (step[cell] >= 0) {
-        const [di, dj] = MOVES[step[cell]];
-        const edge = cell * MOVES.length + step[cell];
-        const from = prev[edge];
-        const confidence = Math.exp(forward[from] - SHARPNESS * costs[edge] + backward[cell] - forward[cells - 1]);
-        if (di && dj && confidence >= MIN_CONFIDENCE) {
-            const indexes = Array.from({ length: dj }, (_, k) => j - dj + k);
-            result.fill(indexes, i - di, i);
-        }
-        cell = from;
-        i -= di;
-        j -= dj;
+    const result = translated.map(() => []);
+    for (let i = n, j = m; step[i][j];) {
+        const [pi, pj] = step[i][j];
+        for (let t = pi; t < i; t++) for (let o = pj; o < j; o++) result[t].push(o);
+        [i, j] = [pi, pj];
     }
     return result;
+}
+
+/**
+ * Lines left untranslated (status data, choices) are the same on both sides. They are paired with
+ * each other first, so the story around them cannot take them.
+ */
+function splitAtSameLines(mine, theirs) {
+    const once = (list) => {
+        const places = new Map();
+        list.forEach(({ key }, i) => places.set(key, places.has(key) ? -1 : i));
+        return places;
+    };
+    const [here, there] = [once(mine), once(theirs)];
+    const blocks = [];
+    let i = 0;
+    let j = 0;
+    mine.forEach(({ key }, at) => {
+        const other = there.get(key) ?? -1;
+        if (here.get(key) < 0 || other < j) return;
+        blocks.push([mine.slice(i, at), theirs.slice(j, other)], [[mine[at]], [theirs[other]]]);
+        [i, j] = [at + 1, other + 1];
+    });
+    blocks.push([mine.slice(i), theirs.slice(j)]);
+    return blocks;
+}
+
+function groups(lines) {
+    const parts = [];
+    for (const line of lines) {
+        if (!parts.length || parts.at(-1)[0].group !== line.group) parts.push([]);
+        parts.at(-1).push(line);
+    }
+    return parts;
+}
+
+export function pairLine(translated, lines, line) {
+    const left = groups(translated), right = groups(lines);
+    if (!lines.length) return [];
+
+    // Equal paragraph counts: pair paragraphs first, so a slip stays inside one paragraph.
+    const joined = (parts) => parts.map(part => ({ text: part.map(l => l.text).join(' ') }));
+    const [a, b] = [joined(left), joined(right)];
+    const straight = left.length === right.length
+        && alignList(a, b)?.every((list, i) => list.length === 1 && list[0] === i);
+    const blocks = straight ? left.map((part, i) => [part, right[i]]) : splitAtSameLines(left.flat(), lines);
+
+    const [mine, theirs] = blocks.find(([part]) => part.includes(line));
+    const map = alignList(mine, theirs);
+    if (!map) return null;
+    const ids = map[mine.indexOf(line)];
+    if (!ids.length) {
+        const pos = (translated.indexOf(line) + 0.5) / translated.length;
+        return { lines: [lines[Math.floor(pos * lines.length)]], guess: true };
+    }
+    if (ids.length === lines.length && lines.length > 1) return null;
+    return { lines: ids.map(i => theirs[i]), guess: ids.length > 1 ||
+        map.some(other => other !== ids && other.some(i => ids.includes(i))) };
+}
+
+/** Share of letter pairs two keys have in common, 0 to 1. */
+function likeness(a, b) {
+    if (Math.min(a.length, b.length) < 2) return 0;
+    const pairs = new Map();
+    for (let i = 1; i < a.length; i++) {
+        const pair = a.slice(i - 1, i + 1);
+        pairs.set(pair, (pairs.get(pair) ?? 0) + 1);
+    }
+    let common = 0;
+    for (let i = 1; i < b.length; i++) {
+        const pair = b.slice(i - 1, i + 1);
+        const left = pairs.get(pair) ?? 0;
+        if (!left) continue;
+        common++;
+        pairs.set(pair, left - 1);
+    }
+    return 2 * common / (a.length + b.length - 2);
+}
+
+// Reject ties, including repeated identical dialogue.
+export function selectedLine(lines, selected) {
+    const key = keyOf(selected);
+    if (!key) return null;
+    const same = lines.filter(line => line.key === key);
+    if (same.length) return same.length === 1 ? { line: same[0], guess: false } : null;
+    let best = MIN_LIKENESS, found = null;
+    for (const line of lines) {
+        if (Math.max(key.length, line.key.length) > 3 * Math.min(key.length, line.key.length)) continue;
+        const score = likeness(key, line.key);
+        if (score > best) {
+            best = score;
+            found = line;
+        } else if (score === best) found = null;
+    }
+    return found && { line: found, guess: true };
 }

@@ -96,6 +96,7 @@ export function parseResults(raw,req,opts){
     const allowed=analysisFields(lang,opts.base);
     const exams=selectedExams(lang,opts.exams);
     const shown=normalize(context),text=match(context),target=match(focus);
+    const focusText=match(selectedSentence(req,opts))||text;
     for(const x of items){
         if(!x||typeof x!=='object')continue;
         const r={lang,source,term:normalize(stringValue(x.term,250)),form:normalize(stringValue(x.form,1000)),
@@ -104,6 +105,14 @@ export function parseResults(raw,req,opts){
         if(req.translated!==undefined&&/\p{Script=Hangul}/u.test(r.term))continue;
         r.sentence=restoreText(shown,r.sentence);
         r.form=r.form.split(/(\s*(?:…|\.{3})\s*)/).map((p,i)=>i%2?p:restoreText(r.sentence,p)).join('');
+        // A wider context can yield the same sentence with its original dangling quote.
+        if(focusText!==text&&!focusText.includes(match(r.sentence))){
+            const clean=trimExcerpt(r.sentence);
+            if(match(clean)===focusText){
+                r.sentence=clean;
+                if(!clean.includes(r.form))r.form=trimExcerpt(r.form);
+            }
+        }
         const sentence=match(r.sentence);
         const parts=match(r.form).split(/\s*(?:…|\.{3})\s*/).filter(Boolean);
         if(!parts.length)continue;
@@ -129,7 +138,7 @@ export function parseResults(raw,req,opts){
         result.push({row:r,sentence,parts,level:x.level,primary:x.primary===true});
     }
     const rows=selectUnits(result,{
-        text:match(selectedSentence(req,opts))||text,focus:target,scope:mode?match(scope):'',
+        text:focusText,focus:target,scope:mode?match(scope):'',
         sourceScope:req.translated!==undefined?match(scope):undefined,sentenceOnly:mode===1,
         limit,levels:levels[lang],level:opts.level
     });

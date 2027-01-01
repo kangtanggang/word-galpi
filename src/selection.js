@@ -24,15 +24,10 @@ export function capture(range, context) {
         paragraph=text.slice(left,right<0?undefined:right);
         offset=start-left;
     }
-    let sentence=paragraph;
-    if(typeof Intl.Segmenter==='function'){
-        const parts=new Intl.Segmenter('en',{granularity:'sentence'}).segment(paragraph);
-        const last=parts.containing(offset+term.length-1);
-        if(last) sentence=paragraph.slice(parts.containing(offset)?.index??0,last.index+last.segment.length);
-    }
+    offset-=paragraph.length-paragraph.trimStart().length;
     const id=msg.closest('.mes')?.getAttribute('mesid');
     const record=context().chat?.[id];
-    return {term,sentence:sentence.trim(),paragraph:paragraph.trim(),message:msg.innerText.trim()||paragraph,
+    return {term,offset,paragraph:paragraph.trim(),message:msg.innerText.trim()||paragraph,
         source:String(record?.name||'').slice(0,150),original:record?.mes,display:record?.extra?.display_text,
         block:el.closest('p,li,blockquote,[data-original],[lang],div')};
 }

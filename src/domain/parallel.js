@@ -1,3 +1,4 @@
+import { sentenceParts } from './quotation.js';
 import { keyOf, selectedLine, pairLine } from './align.js';
 import { normalize } from './text.js';
 
@@ -33,8 +34,7 @@ const isSource=b=>foreign.test(b.text)&&!korean.test(b.text);
 const join=blocks=>blocks.map(b=>b.text).join('\n');
 function sentenceMatch(translated,original,selected){
     if(!original||!selected||original.length+translated.length>8000||typeof Intl.Segmenter!=='function')return '';
-    const segmenter=new Intl.Segmenter('en',{granularity:'sentence'});
-    const split=s=>Array.from(segmenter.segment(s),p=>normalize(p.segment));
+    const split=s=>sentenceParts(s).map(part=>normalize(part.text));
     const a=split(translated),b=split(original);
     const index=a.indexOf(normalize(selected));
     return index>=0&&a.lastIndexOf(a[index])===index&&a.length===b.length?b[index]:'';

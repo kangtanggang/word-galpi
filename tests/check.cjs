@@ -1175,6 +1175,26 @@ try{
  assert.equal(await page.locator('#text').inputValue(),'He smiled softly and said, “I missed you.”');
  assert.match(await page.locator('#pairNote').innerText(),/추정/);
  await click('#cancel');
+ await page.evaluate(()=>{
+    const msg=document.querySelector('.mes_text');
+    msg.innerHTML='<p>他指着小林“你你你”了半天，扭头说道：“小林<em>你看看</em>！快记下来！”</p>';
+    ctx.chat[0]={mes:msg.innerText};
+ });
+ await page.locator('em').evaluate(el=>{
+    const range=document.createRange();
+    range.selectNodeContents(el.firstChild);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+ });
+ await click('.chip');
+ assert.equal(await page.locator('.grid .example').innerText(),'小林你看看！');
+ await page.locator('#mode').selectOption('1');
+ assert.equal(await page.locator('#scope').inputValue(),'小林你看看！');
+ await page.locator('#range').selectOption('0');
+ assert.equal(await page.locator('#text').inputValue(),'小林你看看！');
+ await page.locator('#range').selectOption('1');
+ assert.equal(await page.locator('#text').inputValue(),'他指着小林“你你你”了半天，扭头说道：“小林你看看！快记下来！”');
+ await click('#cancel');
  assert.equal(await page.evaluate(()=>requests.length),3);
  assets.length=0;
  await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('.item').waitFor();

@@ -1,3 +1,4 @@
+import { sentenceAt } from '../domain/quotation.js';
 import { languages, modes, ranges, detect } from '../domain/language.js';
 import { key } from '../domain/text.js';
 import { esc, options, input, marked } from '../ui/view.js';
@@ -11,6 +12,7 @@ import { rememberAnalysis } from './recent.js';
 export async function lookup(a,reverse=/\p{Script=Hangul}/u.test(a.selection.term)){
     const {selection,signal}=a;
     const {$,cfg,show,context,status,guard,demo}=a;
+    selection.sentence??=sentenceAt(selection.paragraph,selection.offset,selection.term);
     const {term,paragraph,sentence,message,source}=selection;
     const translation=reverse?await import('./translation.js'):null;
     if(signal.aborted)return;

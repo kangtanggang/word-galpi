@@ -47,6 +47,14 @@ test('sentence candidates stay inside the paired paragraph and require an unambi
     assert.equal(matchParagraph({...data,original:source}).sentence,'');
 });
 
+test('reverse lookup uses the same dialogue boundaries on both sides',()=>{
+    const paragraph='그가 말했다. “여기 봐! 빨리 적어!”';
+    const original='他说：“你看看！快记下来！”';
+    const pair=matchParagraph({paragraph,message:paragraph,original,sentence:'여기 봐!'});
+    assert.equal(pair.sentence,'你看看！');
+    assert.equal(pair.paragraph,original);
+});
+
 const req={lang:'zh',mode:0,translated:sentence,focus:'커피',context:source,scope:source,limit:1};
 const opts={...prefs().langs.zh,level:'HSK 5'};
 const coffee={primary:true,term:'咖啡',form:'咖啡',sentence:source,meaning:'커피',level:'HSK 1',reading:'kāfēi'};

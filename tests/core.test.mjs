@@ -1,5 +1,5 @@
 import { failure, requestFailure, withRetries } from '../src/analysis/failures.js';
-import { trimExcerpt } from '../src/domain/quotation.js';
+import { trimExcerpt, sentenceAt, sentenceParts } from '../src/domain/quotation.js';
 import { otherSpelling, savedSpellings } from '../src/domain/chinese.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -1293,6 +1293,41 @@ test('context saves only chosen list entries as compatible plain text',()=>{
     const [flat]=parseResults(JSON.stringify({items:[{...row,pairs:'term / gloss'}]}),req,opts);
     assert.equal(flat.pairs,'term / gloss');
     assert.equal(flat.choices,undefined);
+});
+
+test('dialogue split across sentences leaves no half quote or detached lead-in',()=>{
+    const lead='他指着小林“你你你”了半天，扭头说道';
+    const text=lead+'：“小林你看看！快拿本子记下来！这叫什么？”';
+    for(const [term,expected] of [
+        ['你你你',lead],['说道',lead],['你看看','小林你看看！'],['本子','快拿本子记下来！'],
+        ['什么','这叫什么？'],['看看！快拿','小林你看看！快拿本子记下来！'],
+        ['“小林','“小林你看看！'],['说道：“小林',lead+'：“小林你看看！']
+    ])assert.equal(sentenceAt(text,text.indexOf(term),term),expected);
+    const repeated='他问：“来吗？来吗？好吧。”';
+    assert.equal(sentenceAt(repeated,repeated.lastIndexOf('来吗'),'来吗'),'来吗？');
+});
+
+test('dialogue boundaries keep paired quotes, English apostrophes and nested CJK speech',()=>{
+    for(const [text,expected] of [
+        ['彼は「見て！早く！」と叫んだ。',['彼は','見て！','早く！','と叫んだ。']],
+        ['「ねえ。『だめ』だって！」',['ねえ。','『だめ』だって！']],
+        ['“你好！”“明天见！”',['“你好！”','“明天见！”']],
+        ['She said, “Don’t go! I’m here.”',['She said','Don’t go!','I’m here.']],
+        ['He said: "Look! Wait!"',['He said','Look!','Wait!']],
+        ['“I don’t know,” she said, “what you mean.”'],
+        ['小李把‘喜欢’写下。'],['I was born in ’98.'],['她说：“我来了！”'],['「待って！」']
+    ])assert.deepEqual(sentenceParts(text).map(p=>p.text),expected??[text],text);
+});
+
+test('an exact source quote from paragraph context can match the cleaned selection',()=>{
+    const context='彼は「よく見たね。さすが一組の観察眼！」';
+    const term='観察眼',sentence=sentenceAt(context,context.indexOf(term),term);
+    const request={...req,lang:'ja',context,sentence,scope:term,focus:term,mode:0};
+    const data={term,form:term,sentence:sentence+'」',meaning:'관찰력'};
+    const opts=prefs().langs.ja;
+    const parse=item=>parseResults(JSON.stringify({items:[item]}),request,opts)[0];
+    assert.equal(parse(data).sentence,'さすが一組の観察眼！');
+    assert.throws(()=>parse({...data,sentence:sentence+'』'}));
 });
 
 test('sentence edges lose only unmatched quotation marks and brackets',()=>{

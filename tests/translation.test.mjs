@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { matchParagraph } from '../src/domain/parallel.js';
-import { alignParagraphs } from '../src/domain/align.js';
 import { prefs } from '../src/domain/language.js';
 import { validateSource } from '../src/analysis/translation.js';
 import { parseResults, buildPrompt } from '../src/analysis/model.js';
@@ -37,8 +36,8 @@ test('uncertain, missing or oversized sources never silently expand to the whole
     ])assert.equal(matchParagraph(data).paragraph,'');
     assert.equal(matchParagraph({...selection,original:null},source).paragraph,source);
     assert.equal(matchParagraph({...selection,original:null},sentence).paragraph,'');
-    const many=Array.from({length:800},()=>({kind:'p',text:'word'}));
-    assert.ok(alignParagraphs(many,many.slice(1)).every(v=>v===null));
+    const many=Array.from({length:800},(_,i)=>'문단'+i);
+    assert.equal(matchParagraph({paragraph:many[0],message:many.join('\n'),original:'word\n'.repeat(799)}).paragraph,'');
 });
 
 test('sentence candidates stay inside the paired paragraph and require an unambiguous index',()=>{
@@ -86,4 +85,26 @@ test('translation lookup supports discontinuous forms, components and scoped rec
         assert.equal(rows[1].componentOf,'请…喝');
     }
     assert.throws(()=>parse([{...buy,form:'喝…请'}],request));
+});
+
+test('split narration and dialogue share only their original line',()=>{
+    const line='He smiled softly and said, “I missed you.”';
+    const parts=['그는 부드럽게 미소 지으며 말했다.','“보고 싶었어.”'];
+    for(const sep of ['\n','\n\n'])for(const paragraph of parts){
+        const display=parts.join(sep);
+        for(const [message,original] of [[display,line],['비가 왔다.\n\n'+display+'\n\n그는 떠났다.','It rained.\n\n'+line+'\n\nHe left.']]){
+            const result=matchParagraph({message,paragraph,original,display:message,sentence:paragraph});
+            assert.equal(result.paragraph,line);
+            assert.equal(result.guess,true);
+            assert.equal(result.sentence,'');
+        }
+    }
+});
+
+test('stored translation tolerates display edits but not an isolated unfolded original',()=>{
+    const paragraph='선배가 커피를 사줬다! (주석)';
+    const hit=matchParagraph({message:paragraph,display:message,original,paragraph});
+    assert.equal(hit.paragraph,source);
+    assert.equal(hit.guess,true);
+    assert.equal(matchParagraph({paragraph:sentence,message:message+'\n'+source}).paragraph,'');
 });

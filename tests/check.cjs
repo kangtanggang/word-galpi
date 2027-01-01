@@ -1167,6 +1167,14 @@ try{
  assert.equal(await page.locator('#lang').inputValue(),'ja');
  assert.ok(await page.locator('#analyze').isEnabled());
  await click('#cancel');
+ await page.evaluate(()=>{
+    ctx.chat[0]={mes:'He smiled softly and said, “I missed you.”',extra:{display_text:'그는 미소 지으며 말했다.\n“보고 싶었어.”'}};
+    document.querySelector('.mes_text').innerHTML='<p>그는 미소 지으며 말했다.<br>“보고 <em>싶었어</em>.”</p>';
+ });
+ await page.locator('em').dblclick();await click('.chip');
+ assert.equal(await page.locator('#text').inputValue(),'He smiled softly and said, “I missed you.”');
+ assert.match(await page.locator('#pairNote').innerText(),/추정/);
+ await click('#cancel');
  assert.equal(await page.evaluate(()=>requests.length),3);
  assets.length=0;
  await page.reload();await click('#extensionsMenu .galpi-open');await page.locator('.item').waitFor();

@@ -1194,6 +1194,36 @@ try{
  assert.equal(await page.locator('#text').inputValue(),'小林你看看！');
  await page.locator('#range').selectOption('1');
  assert.equal(await page.locator('#text').inputValue(),'他指着小林“你你你”了半天，扭头说道：“小林你看看！快记下来！”');
+ assert.equal(await page.locator('#exampleGuide').count(),0);
+ await click('#cancel');
+ await page.evaluate(()=>{
+    ctx.chat[0]={mes:'I walked home.\n\nShe smiled, then opened a book.',extra:{display_text:'나는 집으로 걸어갔다.\n\n그녀는 미소 지었다. 그리고 책을 펼쳤다.'}};
+    document.querySelector('.mes_text').innerHTML='<p>나는 집으로 걸어갔다.</p><p>그녀는 미소 지었다. 그리고 책을 펼쳤다.</p><div class="sop-original"><div class="sop-line">She <em>smiled</em>, then opened a book.</div></div>';
+ });
+ await page.locator('em').dblclick();await click('.chip');
+ await click('#previewText summary');
+ assert.equal(await page.locator('#exampleGuide').inputValue(),'그녀는 미소 지었다. 그리고 책을 펼쳤다.');
+ await click('#previewPrompt summary');
+ await page.locator('.promptPreview').filter({hasText:'exampleGuide'}).waitFor();
+ const guided=await page.locator('.promptPreview').innerText();
+ assert.match(guided,/미소 지었다/);
+ assert.doesNotMatch(guided,/Reverse lookup|걸어갔다|walked home/);
+ await page.locator('#exampleGuide').fill('');
+ await page.locator('#range').selectOption('0');
+ assert.ok(await page.locator('#guideNotice').isHidden());
+ assert.doesNotMatch(await page.locator('.promptPreview').innerText(),/exampleGuide|미소 지었다/);
+ await click('#cancel');
+ await page.evaluate(()=>{
+    const msg=document.querySelector('.mes_text');
+    msg.innerHTML='<p>그녀는 <em>미소</em> 지었다. 그리고 책을 펼쳤다.</p>';
+    ctx.chat[0]={mes:'She smiled, then opened a book.',extra:{display_text:msg.innerText}};
+ });
+ await page.locator('em').dblclick();await click('.chip');
+ assert.equal(await page.locator('#translated').inputValue(),'그녀는 미소 지었다.');
+ await page.locator('#mode').selectOption('2');
+ assert.equal(await page.locator('#translated').inputValue(),'그녀는 미소 지었다. 그리고 책을 펼쳤다.');
+ await page.locator('#mode').selectOption('1');
+ assert.equal(await page.locator('#translated').inputValue(),'그녀는 미소 지었다.');
  await click('#cancel');
  assert.equal(await page.evaluate(()=>requests.length),3);
  assets.length=0;

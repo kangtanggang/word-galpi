@@ -1,4 +1,4 @@
-import { matchParagraph } from '../domain/parallel.js';
+import { matchParagraph, matchTranslation } from '../domain/parallel.js';
 import { key } from '../domain/text.js';
 import { detect } from '../domain/language.js';
 import { input } from '../ui/view.js';
@@ -18,6 +18,36 @@ function originalHint(block){
 
 export function sourceFor(selection){
     return selection.pairing??=matchParagraph(selection,originalHint(selection.block));
+}
+
+export function guideFor(selection){
+    if(selection.guide===undefined)selection.guide=matchTranslation(selection);
+    return selection.guide;
+}
+
+// Keep edits, including an intentionally cleared field, when the context range changes.
+export function bindGuide(a,guide,reverse){
+    const {$,selection}=a;
+    const field=$(reverse?'#translated':'#exampleGuide');
+    const values=reverse?{sentence:selection.sentence,paragraph:selection.paragraph}:guide;
+    const edits=new Map();
+    let current;
+    field.addEventListener('input',()=>{
+        edits.set(values[current],field.value);
+    });
+    return ()=>{
+        const next=$('#mode').value==='2'?'paragraph':'sentence';
+        if(current!==next){
+            current=next;
+            field.value=edits.get(values[next])??values[next];
+        }
+        if(!reverse){
+            const available=!!values[next]&&key($('#text').value).includes(key(selection[next]));
+            field.disabled=!available;
+            field.closest('label').hidden=!available;
+            $('#guideNotice').hidden=!available||!field.value.trim();
+        }
+    };
 }
 
 export function sourceFields(match){

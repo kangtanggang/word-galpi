@@ -40,6 +40,27 @@ function sentenceMatch(translated,original,selected){
     return index>=0&&a.lastIndexOf(a[index])===index&&a.length===b.length?b[index]:'';
 }
 
+// Both directions use the same alignment rules. Never send a guessed paragraph
+// as extra context when the reader started from the source text.
+export function matchTranslation({message,paragraph,sentence,original,display}){
+    const selected=normalize(paragraph);
+    if(!selected||korean.test(selected))return null;
+    const lists=[...new Set([original,display,message])].map(paragraphs).filter(list=>list.length);
+    const source=lists.find(list=>list.every(isSource))??lists.find(list=>list.some(isSource))?.filter(isSource);
+    if(!source)return null;
+    const selectedKey=keyOf(selected);
+    const hits=source.filter(line=>line.key===selectedKey);
+    if(hits.length!==1)return null;
+    const translated=lists.find(list=>list.some(line=>korean.test(line.text)))?.filter(line=>korean.test(line.text));
+    if(!translated)return null;
+    const pair=pairLine(source,translated,hits[0]);
+    if(!pair||pair.guess)return null;
+    const reference=pair.lines[0].text;
+    // When a single source sentence was split in translation, keep its candidates together.
+    const one=normalize(sentence)===selected;
+    return {paragraph:reference,sentence:one?reference:sentenceMatch(selected,reference,sentence)};
+}
+
 export function matchParagraph({message,paragraph,sentence,original,display},hint=''){
     const selected=normalize(paragraph);
     const visible=paragraphs(message);

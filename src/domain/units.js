@@ -62,7 +62,7 @@ export function selectUnits(candidates,{text,focus,scope,limit,levels,level,sour
             row.componentOf=parent.row.term;
             components.push(row);
         }else if(item.direct)selected.push(row);
-        else if(scope&&containsParts(scope,parts)&&(!translated||!sentenceOnly||direct.some(d=>d.sentence===item.sentence))){
+        else if(scope&&containsParts(scope,parts)&&(!sentenceOnly||direct.some(d=>d.sentence===item.sentence))){
             const rank=levels.indexOf(item.level);
             if(rank<0||rank>levels.indexOf(level))suggestions.push(row);
         }
